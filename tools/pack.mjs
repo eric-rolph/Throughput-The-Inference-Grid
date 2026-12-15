@@ -23,6 +23,7 @@ if (!path.isAbsolute(relative) && relative.split(path.sep)[0] !== '..') {
 }
 
 const network = { page: 'index.html', props: 'network/props', globalKey: 'networkArt' };
+const encore = { page: 'encore/index.html' };
 const factory = { page: 'factory.html', props: 'works/props', globalKey: 'factoryArt' };
 const orbital = { page: 'orbital/index.html', props: 'art', globalKey: 'throughputArt' };
 const read = (file) => fs.readFileSync(file, 'utf8');
@@ -34,19 +35,24 @@ const data = (file) => {
 function pack({ page, props, globalKey }) {
   const file = path.join(dist, page);
   const root = path.dirname(file);
-  const assets = path.join(root, props);
+  const assets = props && path.join(root, props);
   const art = {};
-  for (const image of fs.readdirSync(assets).sort()) {
+  for (const image of assets ? fs.readdirSync(assets).sort() : []) {
     if (image.endsWith('.png') && !(props === 'art' && image === 'orbit.png')) {
       art[path.basename(image, '.png')] = data(path.join(assets, image));
     }
   }
+  const gallery = globalKey ? '<script>globalThis.' + globalKey + '=' + JSON.stringify(art) + ';</script>' : '';
   const html = read(file)
     .replace(
-      /<link rel="icon" href="([^"]+\.png)">/,
+      /(<img\b[^>]*?\bsrc=")([\w./-]+\.png)"/g,
+      (_, prefix, name) => prefix + data(path.join(root, name)) + '"',
+    )
+    .replace(
+      /<link rel="icon" href="([^"]+\.png)"\s*\/?>/,
       (_, icon) => '<link rel="icon" href="' + data(path.join(root, icon)) + '">',
     )
-    .replace(/<link rel="stylesheet" href="([^"]+\.css)">/g, (_, href) => {
+    .replace(/<link rel="stylesheet" href="([^"]+\.css)"\s*\/?>/g, (_, href) => {
       // CSS URLs resolve relative to the stylesheet.
       const stylesheet = path.join(root, href);
       const css = read(stylesheet).replace(
@@ -55,25 +61,21 @@ function pack({ page, props, globalKey }) {
       );
       return '<style>' + css + '</style>';
     })
-    .replace(
-      /<body\b[^>]*>/,
-      (tag) => tag + '\n<script>globalThis.' + globalKey + '=' + JSON.stringify(art) + ';</script>',
-    )
+    .replace(/<body\b[^>]*>/, (tag) => tag + '\n' + gallery)
     .replace(/<script src="([\w./-]+\.js)"><\/script>/g, (_, name) => {
       const js = read(path.join(root, name)).replace(/<\/script/gi, '<\\/script');
       return '<script>\n' + js + '\n</script>';
     });
   if (
     /<script\b[^>]*\bsrc=|<link rel="stylesheet"|<link rel="icon" href="(?!data:)/i.test(html) ||
-    !html.includes('globalThis.' + globalKey + '=') ||
-    !Object.keys(art).length
+    (globalKey && (!html.includes('globalThis.' + globalKey + '=') || !Object.keys(art).length))
   ) {
     throw Error('Incomplete offline bundle. Check asset paths and tags in ' + page);
   }
   return html;
 }
 
-// Keep each edition in the top-level document at the same URL. Both can use
+// Keep each edition in the top-level document at the same URL. Games can use
 // their own existing save keys, including when opened directly from disk.
 function combine() {
   const serialize = (edition) => {
@@ -86,11 +88,19 @@ function combine() {
     '<script>',
     'globalThis.throughputBundle = true;',
     '(() => {',
-    '  const factory = location.hash === "#factory";',
+    '  const mode = () => ["#factory","#encore"].includes(location.hash) ? location.hash : "#network";',
+    '  const current = mode();',
     '  addEventListener("hashchange", () => {',
-    '    if (factory !== (location.hash === "#factory")) location.reload();',
+    '    if (current !== mode()) location.reload();',
     '  });',
-    '  document.write(factory ? ' + serialize(factory) + ' : ' + serialize(network) + ');',
+    '  const pages = {"#factory":' +
+      serialize(factory) +
+      ',"#encore":' +
+      serialize(encore) +
+      ',"#network":' +
+      serialize(network) +
+      '};',
+    '  document.write(pages[current]);',
     '})();',
     '</script>',
   ].join('\n');

@@ -874,7 +874,15 @@
         '></label>' +
         action('guide', 'How to play') +
         action('hunt', hunting() ? 'Fault hunt and campaign' : 'Play Fault hunt') +
-        '<h3>Game modes</h3><div class="pair"><a id="factoryLink" href="factory.html">Orbital Factory</a>' +
+        '<h3>Game modes</h3><a class="jump" id="encoreLink" href="' +
+        (globalThis.throughputBundle
+          ? '#encore'
+          : location.protocol === 'file:'
+            ? 'encore/index.html'
+            : 'encore/') +
+        '"><span><b>Encore</b><small>Keep a concert live through a power dip</small></span>' +
+        icon('next') +
+        '</a><div class="pair"><a id="factoryLink" href="factory.html">Orbital Factory</a>' +
         (globalThis.networkArt
           ? ''
           : '<a href="orbital/">Shifts</a>' +
