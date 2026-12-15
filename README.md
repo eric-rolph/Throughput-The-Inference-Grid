@@ -1,6 +1,6 @@
 # Throughput · The Inference Grid
 
-[Play Data Center](https://throughput-the-inference-grid.ericrolph.workers.dev/) · [Orbital Factory](https://throughput-the-inference-grid.ericrolph.workers.dev/factory.html) · [Orbital Shifts](https://throughput-the-inference-grid.ericrolph.workers.dev/orbital/) · [Unity Classic](https://throughput-the-inference-grid.ericrolph.workers.dev/classic/)
+[Play Data Center](https://throughput-the-inference-grid.ericrolph.workers.dev/) · [Encore](https://throughput-the-inference-grid.ericrolph.workers.dev/encore/) · [Orbital Factory](https://throughput-the-inference-grid.ericrolph.workers.dev/factory.html) · [Orbital Shifts](https://throughput-the-inference-grid.ericrolph.workers.dev/orbital/) · [Unity Classic](https://throughput-the-inference-grid.ericrolph.workers.dev/classic/)
 
 Keep a data center running through a product launch, a heat spike, maintenance and outages. A second switch gives you a backup path only if the surviving links and racks can carry the extra load.
 
@@ -14,6 +14,14 @@ Keep a data center running through a product launch, a heat spike, maintenance a
 Each service must complete its own share of requests within one second. The five-second rolling window includes late and dropped requests. P95 is the 95th percentile latency of completed requests. Every campaign work order awards a completion star, a latency star for P95 at or below 350 ms and a budget star for keeping the listed reserve. Check the hint for each target. After eight orders, keep the same hall for optional on-call stress tests.
 
 In **Fault hunt**, take over a broken hall with a zero purchasing budget. Three incidents track personal bests in simulation time. Menus and pause stop the clock. On phones, start from Options.
+
+## Encore
+
+Open **Options → Encore** in Data Center, or [play Encore directly](https://throughput-the-inference-grid.ericrolph.workers.dev/encore/). Keep every caption live while rendering at least 17 clips at Neon Arena or 16 at Midnight Festival. Each show lasts eight cues.
+
+Read the setlist to spot power dips. Preview a second fiber link, run the chiller or change the render batch. Pre-cooling leaves more power for the peak. Try **Set rules** and **Run set** to automate the show. Changing a control pauses playback. Select a past cue to rewind and try a different plan.
+
+Select **Throughput** in the top left to return to your saved hall. Encore runs are temporary. Changing shows or reloading starts a fresh run.
 
 ## Research and production
 
@@ -49,7 +57,7 @@ Data Center, Fault hunt and the older games save separately in browser storage. 
 
 ## Run locally
 
-Open `dist/index.html` directly or serve all four games from the repository root.
+Open `dist/index.html` directly or serve all five games from the repository root.
 
 ```sh
 python -m http.server 8080 --bind 127.0.0.1 --directory dist
@@ -58,7 +66,7 @@ python -m http.server 8080 --bind 127.0.0.1 --directory dist
 Open [the local game](http://127.0.0.1:8080/). Use Node 24 or newer for single-file offline builds. No package install is required.
 
 ```sh
-# Data Center and Orbital Factory in one offline file
+# Data Center, Encore and Orbital Factory in one offline file
 node tools/pack.mjs Throughput.html
 node tools/pack.mjs --factory Throughput-Factory.html
 node tools/pack.mjs --orbital Throughput-Orbital.html
@@ -68,6 +76,7 @@ node tools/pack.mjs --orbital Throughput-Orbital.html
 
 | Path | Purpose |
 | --- | --- |
+| `dist/encore/` | Concert challenges, scheduling rules, playback and rewind |
 | `dist/network/sim.js`, `incident.js` | Network simulation, workloads, service objectives and recovery puzzles |
 | `dist/index.html`, `dist/network/` | Data hall, interface, input, saves, rendered equipment and adaptive audio |
 | `dist/works/factory.js`, `challenge.js` | Fixed 20 Hz simulation, goals, trade, power and scenario |
@@ -81,13 +90,14 @@ node tools/pack.mjs --orbital Throughput-Orbital.html
 ## Verify
 
 ```sh
-node --test Tests/network.test.cjs Tests/research.test.cjs Tests/research-journey.test.cjs Tests/automation.test.cjs Tests/pipeline.test.cjs Tests/incident.test.cjs Tests/factory.test.cjs Tests/challenge.test.cjs Tests/orbit.test.cjs
+node --test Tests/encore.test.cjs Tests/network.test.cjs Tests/research.test.cjs Tests/research-journey.test.cjs Tests/automation.test.cjs Tests/pipeline.test.cjs Tests/incident.test.cjs Tests/factory.test.cjs Tests/challenge.test.cjs Tests/orbit.test.cjs
 dotnet test Tests/SimTests/Throughput.SimTests.csproj --configuration Release
 ```
 
-Browser checks require Python Playwright and Google Chrome. They use fresh contexts and visible controls. All accept an optional game path. All except the incident test accept a second argument for the screenshot directory. Network and Factory checks also accept a hosted URL. Factory checks automatically switch to the factory when launched against the combined offline build.
+Browser checks require Python Playwright and Google Chrome. They use fresh contexts and visible controls. All accept an optional game path. All except the incident and Encore tests accept a second argument for the screenshot directory. Network, Encore and Factory checks also accept a hosted URL. Factory checks automatically switch to the factory when launched against the combined offline build.
 
 ```sh
+python Tests/encore_ui.py
 python Tests/network_ui.py
 python Tests/research_ui.py
 python Tests/incident_ui.py

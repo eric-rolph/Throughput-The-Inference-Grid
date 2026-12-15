@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#0d1629" />
+    <title>Throughput · Encore</title>
+    <link rel="icon" href="../network/props/registry.png" />
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <a
+          class="brand"
+          id="hallLink"
+          href="../index.html"
+          aria-label="Back to Data Center"
+          title="Back to Data Center"
+          >Throughput <em>Back to Data Center</em></a
+        >
+        <div class="tools">
+          <select id="tour" aria-label="Change show and restart">
+            <option value="0">Neon Arena</option>
+            <option value="1">Midnight Festival</option></select
+          ><button id="help">How to play</button
+          ><button id="reset" aria-label="Restart show" title="Restart show">↻</button>
+        </div>
+      </header>
+      <div class="stageTitle">
+        <div>
+          <h1>Encore<span aria-hidden="true" class="wave" id="wave"></span></h1>
+          <p>Keep every caption live. Render <strong id="goal">17</strong> highlight clips in eight cues.</p>
+        </div>
+        <div class="scoring">
+          <span><b id="lost">0</b>Missed captions</span><span><b id="clips">0 / 17</b>Clips delivered</span>
+        </div>
+      </div>
+      <div class="cues" id="cues" aria-label="Show schedule"></div>
+      <div class="now"><span id="turn"></span><strong id="label"></strong><span id="peek"></span></div>
+      <section class="desk" id="desk" aria-label="Preview of this cue">
+        <div class="rack">
+          <svg class="wires" viewBox="0 0 900 140" preserveAspectRatio="none" aria-hidden="true">
+            <path id="a1" class="rail" d="M-10 55 H338 Q350 55 350 66 V68 Q350 78 365 78 H444" />
+            <path id="a2" class="rail" d="M-10 92 H215 Q225 92 225 103 H328 Q338 103 348 100 L424 84" />
+            <path id="a3" class="rail" d="M454 68 H545 Q555 68 555 58 V51 Q555 40 568 40 H900" />
+            <path id="a4" class="rail" d="M454 78 H577 Q587 78 587 88 V90 Q587 101 597 101 H900" />
+          </svg>
+          <div class="cover" id="trunk">
+            <div class="gear">
+              <img src="../network/props/switch.png" alt="Primary switch" /><img
+                class="extra"
+                src="../network/props/relay.png"
+                alt="Second link"
+              />
+            </div>
+            <h2>Fiber <span id="fload"></span></h2>
+            <p id="fcap"></p>
+          </div>
+          <div class="cover" id="compute">
+            <div class="gear">
+              <img src="../network/props/gpu.png" alt="Inference rack" /><img
+                class="extra"
+                src="../network/props/cool.png"
+                alt="Chiller"
+              />
+            </div>
+            <h2>GPU <span id="temps"></span></h2>
+            <p id="capacity"></p>
+          </div>
+          <div class="cover">
+            <div class="gear">
+              <img class="gift" src="../network/props/registry.png" alt="Highlights publisher" />
+            </div>
+            <h2>Live <span id="served"></span>　<span id="jobs"></span></h2>
+            <p id="plan"></p>
+          </div>
+        </div>
+        <div class="controls">
+          <div class="control">
+            <div><b>Second link</b><small>+4 slots · 2 kW</small></div>
+            <button id="bond" aria-label="Second link"></button>
+          </div>
+          <div class="control">
+            <div><b>Chiller</b><small>−16°C · 2 kW</small></div>
+            <button id="cool" aria-label="Chiller"></button>
+          </div>
+          <div class="control">
+            <div><b>Render clips</b><small>1 kW per clip</small></div>
+            <div id="batch">
+              <button data-clips="0">0</button><button data-clips="2">2</button
+              ><button data-clips="4">4</button>
+            </div>
+          </div>
+        </div>
+        <div class="power">
+          <div class="supply"><b id="watts"></b><small id="supply"></small></div>
+          <div class="energ">
+            <img src="../network/props/battery.png" alt="" />
+            <div><b id="battery"></b><small>Flywheel reserve</small></div>
+            <div class="meter" id="meter"></div>
+          </div>
+          <p id="note" role="status"></p>
+        </div>
+      </section>
+      <div class="actions">
+        <button id="undo">↶ Undo</button><button id="rules">Set rules</button><button id="fit">Auto cue</button
+        ><span id="report" aria-live="polite"></span><button id="watch">▶ Run set</button
+        ><button class="primary" id="go">Run cue ›</button>
+      </div>
+      <div class="aux">
+        Run the set to watch your rules work. Change a control to pause, or select a past cue to rewind.
+      </div>
+      <dialog id="modal"></dialog>
+    </main>
+    <script src="sim.js"></script>
+    <script src="play.js"></script>
+  </body>
+</html>
