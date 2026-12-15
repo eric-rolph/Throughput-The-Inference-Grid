@@ -71,7 +71,7 @@
   });
   const g = {
     lab: w,
-    tool: w.s.stage ? 'inspect' : 'patch',
+    tool: w.s.stage || w.s.career.engaged ? 'inspect' : 'patch',
     origin: null,
     selected: null,
     overlay: '',
@@ -148,7 +148,17 @@
     timer = setTimeout(() => ($('toast').className = ''), bad ? 3100 : 1800);
   }
   function events() {
+    if (w.s.career.engaged && w.events.some((e) => ['install', 'link'].includes(e.kind))) {
+      if (w.s.rows * 7 !== hall.slots.length) hall.resize();
+      else hall.layout();
+    }
     for (const e of w.events) {
+      if (e.kind === 'settled') {
+        save();
+        sound.play(w.s.career.last.paid ? 'win' : 'recover');
+        openMarket('receipt');
+        continue;
+      }
       if (e.kind === 'deliver') {
         const n = w.by(e.uid);
         if (n) sound.play('deliver', (n.x - 3) / 4);
@@ -355,7 +365,9 @@
             {
               auto: 'Clocks follow demand, temperature and power.',
               normal: 'Standard speed and power draw.',
-              eco: 'Use less power at 78% speed.',
+              eco: w.s.career.projects.includes('liquid')
+                ? 'Full speed with cooling, 78% elsewhere.'
+                : 'Use less power at 78% speed.',
               boost: '55% faster with more heat and power draw.',
               drain: 'Clear the queue and redirect new work to other racks.',
             }[n.mode] +
@@ -418,7 +430,11 @@
         reason +
         '</p>' +
         (['capture', 'trainer', 'registry'].includes(n.type) ? row('Batches made', n.produced || 0) : '') +
-        (n.mode === 'auto' ? row('Auto clock', n.clock || 'normal') : '') +
+        (n.opsMode
+          ? row('Shift clock', n.opsMode)
+          : n.mode === 'auto'
+            ? row('Auto clock', n.clock || 'normal')
+            : '') +
         (wire || kit[n.type].ports
           ? (['capture', 'trainer', 'registry'].includes(n.type)
               ? row('Cycle time', Pipeline.seconds(w, n) + ' s')
@@ -458,7 +474,11 @@
       }
     }
     if (!problems.length && !s.good && s.seconds > 1.4) {
-      const k = Number(s.ok[1] < s.sent[1]);
+      const k = Number(
+        s.ok[1] < s.sent[1] ||
+          (!s.sent[0] && s.sent[1]) ||
+          (w.s.career.active && !w.s.career.selection.includes('web')),
+      );
       if (
         !w.nodes.some(
           (n) =>
@@ -607,7 +627,12 @@
           ? 'Work order ' + String(s.stage + 1).padStart(2, '0') + ' / 08'
           : 'Overtime · ' + (s.stage - 7),
     );
-    const building = s.ready && s.freeBuild;
+    const engaged = !!s.career.engaged;
+    $('contracts').hidden = hunting() || !s.wins.length;
+    $('ticket').hidden = engaged;
+    $('shift').hidden = !engaged;
+    if (engaged) contractUI.shift(w, show, $);
+    const building = s.ready && s.freeBuild && !engaged;
     $('ticket').classList.toggle('building', !!building);
     $('tech').hidden = $('discovery').hidden = hunting();
     $('shipMobile').hidden = hunting() || !s.research.releases;
@@ -748,6 +773,92 @@
     detail();
   }
 
+  const contractUI = ContractsUI(icon, action, g.src);
+  function openMarket(tab = 'board', forecast = null, stopping = false) {
+    if (hunting()) return;
+    const scroll = page === tab ? pop.scrollTop : 0;
+    page = tab;
+    $('hover').hidden = true;
+    pop.className = 'market';
+    pop.innerHTML = contractUI.render(w, tab, forecast, stopping);
+    if (!pop.open) pop.showModal();
+    pop.scrollTop = scroll;
+    pointer = null;
+  }
+  function marketAction(d) {
+    if (hunting()) return;
+    const c = w.s.career,
+      k = d.market;
+    sound.play('click');
+    if (d.rewind !== undefined) {
+      if (Contracts.rewind(w, +d.rewind)) {
+        if (speed) previous = speed;
+        speed = 0;
+        acc = 0;
+        detailKey = '';
+        close();
+        pick('inspect');
+        redraw();
+      } else events();
+      return;
+    }
+    if (d.invest) {
+      if (!Contracts.invest(w, d.invest)) return events();
+      detailKey = '';
+      redraw();
+    }
+    if (d.priority) {
+      c.rules.priority = c.rules.priority === d.priority ? 'auto' : d.priority;
+      Contracts.prioritize(w);
+      save();
+      update();
+      return;
+    }
+    if (d.program !== undefined) {
+      const i = +d.program,
+        m = Contracts.modes;
+      c.program[i] = m[(m.indexOf(c.program[i]) + 1) % m.length];
+      if (!pop.open) {
+        save();
+        update();
+        return;
+      }
+    }
+    if (d.offer && !c.active)
+      c.selection = c.selection.includes(d.offer)
+        ? c.selection.filter((x) => x !== d.offer)
+        : [...c.selection, d.offer];
+    if (d.rule) c.rules[d.rule] = !c.rules[d.rule];
+    if (d.choice) {
+      c.rules[d.choice] = d.choice === 'reserve' ? +d.value : d.value;
+      if (c.active) Contracts.prioritize(w);
+    }
+    if (k === 'rehearse') {
+      openMarket('board', Forecast.run(w, c.selection));
+      pop.scrollTop = pop.scrollHeight;
+      return;
+    }
+    if (k === 'start') {
+      if (!Contracts.start(w, c.selection)) return events();
+      speed = speed || previous || 1;
+      acc = 0;
+    }
+    if (k === 'build' && !Contracts.prepare(w)) return;
+    if (k === 'leave') Contracts.leave(w);
+    if (k === 'confirmAbort') Contracts.abort(w);
+    if (['start', 'resume', 'build', 'leave', 'confirmAbort'].includes(k)) {
+      if (k === 'resume') speed = speed || previous || 1;
+      close();
+      pick('inspect');
+      redraw();
+      return;
+    }
+    if (k === 'skip') Contracts.skip(w);
+    if (k === 'higher' || k === 'lower') c.level = clamp(c.level + (k === 'higher' ? 1 : -1), 0, c.rank);
+    save();
+    update();
+    openMarket(['board', 'rules', 'receipt', 'projects'].includes(k) ? k : page, null, k === 'abort');
+  }
   let project = '';
   function openResearch(id) {
     if (hunting()) return;
@@ -826,7 +937,9 @@
       const issues = bottlenecks();
       title = 'Traffic report';
       html =
-        '<p>Each service must respond in one second. Rates and latency use the last five seconds. P95 is the time within which 95% of completed requests returned.</p>' +
+        (s.career.active
+          ? '<p>Live contracts use their own deadlines. Inference includes renders. Rates and latency cover the last five seconds.</p>'
+          : '<p>Each service must respond in one second. Rates and latency use the last five seconds. P95 is the time within which 95% of completed requests returned.</p>') +
         ['Web', 'Inference'].map((k, i) => row(k + ' on time', a.ok[i] + ' / ' + a.sent[i])).join('') +
         row('Late or dropped', a.bad) +
         row('P95 latency', a.p95 + ' ms') +
@@ -895,11 +1008,12 @@
       title = 'Running your hall';
       html =
         '<p>Patch your gateway to a switch, then the switch to both rack types. Watch the blue web and violet inference requests. Click a cable badge or use Inspect to see the queue and upgrade a bottleneck.</p>' +
-        '<h3>Research · R</h3><p>Every job pays two chips. Pick a project and build it. The first time you reach each branch milestone you earn a bonus chip. Keep building between orders to run your production lines. Ship releases for credits, or stockpile two to deploy AI on caches.</p>' +
-        '<h3>Keep requests moving</h3><p>Each link and device has a capacity in requests per second. A queue adds latency. Only work completed within one second counts toward the target. Failed requests leave the five-second window as you recover.</p>' +
+        '<h3>Live contracts · C</h3><p>After First light, stack clients for a bonus. Each pays separately and awards a research chip. Rehearse your hall, then use Build first to make changes. Amber renders share AI racks with violet inference. Keep client traffic moving while the factory runs.</p><p>Set Automation rules before a shift. Rewind restores the whole hall, including credits, to the start of a cue. A reload keeps your shift but clears rewind points. Return to Work orders between shifts.</p>' +
+        '<h3>Research · R</h3><p>Every work order pays two chips. Pick a project and build it. The first time you reach each branch milestone you earn a bonus chip. Keep building between orders to run your production lines. Ship releases for credits, or stockpile two to deploy AI on caches.</p>' +
+        '<h3>Keep requests moving</h3><p>Each link and device has a capacity in requests per second. A queue adds latency. Work orders allow one second per request. Contracts set their own deadlines. Failed requests leave the five-second window as you recover.</p>' +
         '<h3>Trace a request</h3><p>Choose Trace and switch between Web and AI at the bottom of the floor. The path shows the most recent request and how long it spent at each hop. Select a hop to inspect it.</p><h3>Build for failure</h3><p>Patch racks to two switches for redundancy. The gateway selects a path and a replica automatically. Inspect it to change the load balancer. Drain a rack to move new traffic away before maintenance.</p>' +
         '<h3>Balance your budget</h3><p>Clearing work orders funds the next build. Recycle gear to recover its cost. An overloaded power feed slows the whole hall. Hot racks throttle at 83°C. Cooling and UPS units need no fiber.</p>' +
-        '<h3>Controls</h3><p>1–9 tools · 0 undo · Space pause · T trace · Q queues · H heat · P power · M mute · Esc cancel. Right-click to inspect. Select a device twice with Patch to open its settings.</p>' +
+        '<h3>Controls</h3><p>1–9 tools · 0 undo · Space pause · C contracts · R research · T trace · Q queues · H heat · P power · M mute · Esc cancel. Right-click to inspect. Select a device twice with Patch to open its settings.</p>' +
         action('close', 'Back to the hall', 'cta');
     } else if (type === 'restart') {
       title = 'Reset this hall?';
@@ -963,6 +1077,13 @@
               row('Late or dropped', fmt(s.drops)) +
               row('Total time', time(s.time))
             : '') +
+          action(
+            'contracts',
+            icon('pulse') +
+              '<span>Run live contracts<small>Stack clients · automate your hall</small></span>' +
+              icon('next'),
+            'openBoard',
+          ) +
           researchUI.prize(w) +
           '<h3>Next · ' +
           n[0] +
@@ -1006,7 +1127,7 @@
   function switchLab(to) {
     save();
     w = g.lab = to;
-    g.tool = hunting() || w.s.stage ? 'inspect' : 'patch';
+    g.tool = hunting() || w.s.stage || w.s.career.engaged ? 'inspect' : 'patch';
     g.origin = g.selected = null;
     g.overlay = '';
     speed = 1;
@@ -1023,7 +1144,8 @@
   function act(k) {
     const n = w.by(g.selected);
     $('hover').hidden = true;
-    if (k === 'research') openResearch();
+    if (k === 'contracts' || (k === 'plan' && w.s.career.engaged)) openMarket();
+    else if (k === 'research') openResearch();
     else if (k === 'stay' || k === 'returnFloor') returnFloor();
     else if (k === 'autopatch') {
       if (pop.open) returnFloor();
@@ -1111,6 +1233,17 @@
       else if (!e.detail && d.wire) inspect(d.wire);
       return;
     }
+    if (
+      d.invest ||
+      d.priority ||
+      d.market ||
+      d.choice ||
+      d.rule ||
+      d.offer ||
+      d.program !== undefined ||
+      d.rewind !== undefined
+    )
+      return marketAction(d);
     if (d.speed !== undefined) return speedTo(+d.speed);
     if (d.round !== undefined) {
       switchLab(makeIncident(+d.round));
@@ -1277,7 +1410,16 @@
       pick(tray[(+k + 9) % 10]);
       return;
     }
-    const action = { r: 'research', t: 'probe', q: 'load', h: 'heat', p: 'power', m: 'sound', '?': 'guide' }[k];
+    const action = {
+      c: 'contracts',
+      r: 'research',
+      t: 'probe',
+      q: 'load',
+      h: 'heat',
+      p: 'power',
+      m: 'sound',
+      '?': 'guide',
+    }[k];
     if (action) act(action);
   });
   function frame(now) {
@@ -1288,6 +1430,10 @@
       while (acc >= 1) {
         w.step();
         acc--;
+        if (w.events.at(-1)?.kind === 'settled') {
+          acc = 0;
+          break;
+        }
       }
       events();
     }

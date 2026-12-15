@@ -1,7 +1,7 @@
 'use strict';
 const Hall = (() => {
   const { kit, cols, compute, clamp, hz } = Network;
-  const colors = ['#55d5ff', '#cb8bff', '#ffca45', '#ff698c', '#55f6ad'],
+  const colors = ['#55d5ff', '#cb8bff', '#ffca45', '#ff698c', '#55f6ad', '#ff9858'],
     green = '#54f5bd',
     red = '#ff805d',
     gold = '#ffc157';
@@ -399,6 +399,7 @@ const Hall = (() => {
         const compact = this.cw < 93 || el.classList.contains('stacked');
         tag.textContent =
           metric ||
+          (n.opsMode && state === 'Online' ? (compact ? n.opsMode : 'Auto · ' + n.opsMode) : '') ||
           (n.mode === 'auto' && state === 'Online'
             ? compact
               ? 'Auto'

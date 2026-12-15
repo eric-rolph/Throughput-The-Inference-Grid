@@ -1,0 +1,944 @@
+/* Operations rail and the shift planner share the traffic palette. */
+#contracts,
+.openBoard,
+#shift,
+.market {
+  --gold: #ffde69;
+  --rim: #486275;
+  --mist: #b1c8d6;
+  --panel: #203748;
+  --night: #102331;
+}
+#contracts,
+.openBoard {
+  background: var(--gold);
+  color: var(--ink);
+  width: 100%;
+  justify-content: flex-start;
+  border-radius: 7px;
+  padding: 12px 14px;
+  margin-top: 12px;
+  gap: 11px;
+}
+.openBoard span {
+  text-align: left;
+  font-size: 17px;
+}
+.openBoard small {
+  display: block;
+  font-size: 13px;
+  margin-top: 3px;
+}
+#contracts svg:last-child,
+.openBoard svg:last-child,
+#contracts i:last-child {
+  margin-left: auto;
+}
+#shift,
+.market {
+  background: var(--night);
+  color: #f6f9fa;
+  line-height: 1.35;
+}
+.market .web,
+#shift .web {
+  --hue: #54d0ff;
+}
+.market .ai,
+#shift .ai {
+  --hue: #d79aff;
+}
+.market .batch,
+#shift .batch {
+  --hue: #ff9b64;
+}
+.mkRow,
+.venue,
+.market nav,
+.market footer,
+.choice,
+.winnings,
+.quickBatch,
+.shiftTools,
+.tier,
+.clientTop,
+.result,
+.incident {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mkRow,
+.quickBatch,
+.shiftTools,
+.clientTop {
+  justify-content: space-between;
+}
+.mkTag {
+  font-size: 12px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+#shift {
+  padding: var(--pad);
+  border-bottom: 1px solid var(--rim);
+}
+#shift h1 {
+  font-size: clamp(30px, 2.7vw, 42px);
+  margin: 5px 0;
+}
+#shift small,
+#shift p {
+  font-size: 13px;
+  color: var(--mist);
+  display: block;
+}
+#shift p {
+  margin: 12px 0 0;
+}
+#shift .segments {
+  display: flex;
+  gap: 4px;
+  margin: 14px 0;
+}
+.segments i {
+  height: 7px;
+  background: var(--rim);
+  flex: 1;
+  border-radius: 2px;
+}
+.segments .past {
+  background: var(--mint);
+}
+.segments .risk {
+  background: #e47e50;
+}
+.segments .current {
+  background: var(--gold);
+  box-shadow: 0 0 9px #ffde6990;
+}
+#shift .contractMeter {
+  display: block;
+  width: 100%;
+  padding: 5px 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+}
+#shift .contractMeter.first b:before {
+  content: '↑ ';
+  color: var(--gold);
+}
+#shift .contractMeter[aria-pressed='true'] {
+  background: #224455;
+}
+#shift .contractMeter:hover {
+  background: #1b3a50;
+}
+#shift .progressTrack {
+  display: block;
+}
+#shift .priorityTip {
+  font-size: 11px;
+  margin: 4px 0 8px;
+}
+.contractMeter b {
+  color: var(--hue);
+}
+.contractMeter .progressTrack {
+  background: #314757;
+  border-radius: 3px;
+  margin-top: 5px;
+  height: 5px;
+  overflow: hidden;
+}
+.contractMeter i {
+  display: block;
+  height: 100%;
+  background: var(--hue);
+}
+#shift button,
+.market button:not(.client) {
+  border: 1px solid var(--rim);
+  background: #243c4d;
+  padding: 9px 13px;
+  border-radius: 7px;
+  font-size: 14px;
+}
+#shift .gold,
+.market .gold:not(.client) {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--night);
+  font-weight: 700;
+}
+#shift .gold {
+  width: 100%;
+  margin: 14px 0 7px;
+}
+#shift .quickBatch {
+  width: 100%;
+  color: #ffb182;
+  font-size: 13px;
+  padding: 7px 10px;
+}
+#shift .shiftTools button {
+  flex: 1;
+  white-space: nowrap;
+  font-size: 13px;
+  padding: 8px;
+}
+#shift svg {
+  height: 17px;
+  width: 17px;
+}
+#shift .lastOp {
+  color: var(--mint);
+  font-size: 12px;
+}
+#modal.market {
+  width: min(915px, 96vw);
+  max-width: 96vw;
+  padding: 0;
+  border: 1px solid #496173;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rim) var(--night);
+  font-size: 14px;
+}
+.market nav {
+  border-bottom: 1px solid var(--rim);
+  padding: 0 20px;
+  background: #182e3e;
+}
+.market nav button:not(.client) {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  padding: 15px 10px 12px;
+  color: var(--mist);
+}
+.market nav button.active {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.market nav span,
+.winnings span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.market nav span {
+  margin-left: auto;
+  color: var(--gold);
+  font-weight: 700;
+}
+.market nav button.cross {
+  margin-left: 4px;
+  padding: 0;
+  width: 30px;
+}
+.market button:hover:not(:disabled):not(.client),
+#shift button:hover:not(:disabled) {
+  border-color: #ffe99f;
+  color: var(--gold);
+}
+.market button.gold:hover:not(:disabled),
+#shift button.gold:hover:not(:disabled) {
+  color: var(--night);
+}
+.market section {
+  padding: 22px 28px 0;
+}
+.market h2 {
+  font-size: clamp(36px, 4vw, 57px);
+  margin: 5px 0 0;
+}
+.venue {
+  margin: 0 0 18px;
+}
+.tier {
+  margin-left: auto;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.tier button:not(.client) {
+  width: 32px;
+  font-size: 18px;
+  padding: 6px;
+}
+.clients {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.client {
+  background: #172c3b;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  gap: 7px;
+  border: 1px solid var(--rim);
+  border-radius: 10px;
+  line-height: 1.35;
+}
+.client[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--hue) 11%, #102331);
+  border-color: var(--hue);
+  box-shadow: inset 0 2px 0 var(--hue);
+}
+.client:hover,
+.market .client:disabled {
+  border-color: var(--hue);
+  opacity: 1;
+}
+.clientTop {
+  color: var(--hue);
+  gap: 7px;
+}
+.clientTop strong {
+  margin-left: auto;
+}
+.clientTop i {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid currentColor;
+}
+.client[aria-pressed='true'] i {
+  background: var(--hue);
+  color: var(--night);
+  border-color: var(--hue);
+}
+.clientTop svg {
+  width: 16px;
+  stroke-width: 3px;
+}
+.client > b {
+  font-size: 20px;
+}
+.brief {
+  font-size: 14px;
+  font-weight: 500;
+  flex: 1;
+  color: #d9e7ed;
+}
+.terms {
+  font-size: 13px;
+  color: var(--hue);
+}
+.demand .mkRow span,
+.market p,
+.log,
+.market small {
+  font-size: 13px;
+  color: var(--mist);
+}
+.scoreGrid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+  margin: 9px 0 12px;
+}
+.mkCue {
+  background: #1c3344;
+  text-align: center;
+  font-size: 12px;
+  border-radius: 6px;
+  padding: 6px 3px;
+}
+.mkCue.current {
+  outline: 2px solid var(--gold);
+}
+.mkCue.risk {
+  background: repeating-linear-gradient(-45deg, #493932 0 5px, #423630 5px 10px);
+  color: #ffbf93;
+}
+.mkCue > b,
+.sample {
+  display: block;
+  margin-top: 4px;
+}
+.bars {
+  height: clamp(50px, 8.5vh, 98px);
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0;
+  margin: 4px auto;
+  width: 64%;
+}
+.bars i {
+  background: var(--hue);
+  border-radius: 2px;
+  box-shadow: inset 0 1px 0 #172c3b;
+}
+.mkCue button:not(.client) {
+  width: 100%;
+  font-size: 12px;
+  padding: 6px 0;
+  margin-top: 5px;
+}
+.mkCue button svg {
+  width: 16px;
+  height: 16px;
+}
+.sample {
+  color: var(--mist);
+  font-size: 12px;
+}
+.incident {
+  color: #ffbd8e;
+  font-size: 14px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.incident svg {
+  width: 18px;
+}
+.market .flag,
+#shift .flag,
+.market button.danger {
+  color: #ffa081;
+}
+.market .pass,
+.progression {
+  color: var(--mint);
+}
+.market footer {
+  padding: 14px 28px;
+  margin: 18px -28px 0;
+  background: #1e3545;
+  border-top: 1px solid var(--rim);
+  justify-content: flex-end;
+}
+.market footer > div,
+.market footer > .danger {
+  margin-right: auto;
+}
+.market footer strong {
+  display: block;
+  font:
+    italic 800 33px/1 Barlow,
+    Arial,
+    sans-serif;
+  color: var(--gold);
+}
+.market footer button:not(.client) {
+  min-height: 43px;
+}
+.forecast,
+.log,
+.outlook {
+  background: #192f40;
+  padding: 14px 18px;
+  border-radius: 8px;
+  margin-top: 15px;
+}
+.forecast p {
+  margin-bottom: 0;
+  color: var(--gold);
+}
+.result {
+  padding: 11px 0;
+  border-bottom: 1px solid #405765;
+}
+.result b {
+  color: var(--hue);
+}
+.result span {
+  margin-left: auto;
+}
+.result strong {
+  min-width: 94px;
+  text-align: right;
+}
+.winnings {
+  margin: 18px 0;
+  padding: 18px 0;
+  gap: 25px;
+  border-block: 1px solid var(--rim);
+  color: var(--mint);
+  font-size: 16px;
+}
+.winnings strong {
+  color: var(--gold);
+  font:
+    italic 800 40px/1 Barlow,
+    Arial,
+    sans-serif;
+}
+.outlook .mkRow,
+.log .mkRow {
+  color: var(--gold);
+  margin-bottom: 8px;
+}
+.market .progression {
+  color: var(--mint);
+  font-size: 16px;
+}
+.policies {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.policies button:not(.client) {
+  text-align: left;
+  justify-content: space-between;
+  background: #172e3e;
+  gap: 10px;
+  padding: 13px 16px;
+}
+.policies button[aria-pressed='true'],
+.choice button[aria-pressed='true'] {
+  border-color: #3ceac1bb;
+}
+.policies small {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.35;
+}
+.policies i {
+  font-style: normal;
+  border-radius: 15px;
+  font-size: 13px;
+  background: #344b5b;
+  color: #d9e7ed;
+  padding: 6px;
+  width: 48px;
+  flex: none;
+  text-align: center;
+}
+.policies button[aria-pressed='true'] i,
+.choice button[aria-pressed='true'] {
+  color: var(--night);
+  background: var(--mint);
+}
+.choice {
+  margin: 18px 0;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.choice b {
+  margin-right: 10px;
+}
+.market .choice button[aria-pressed='true']:hover {
+  color: var(--night);
+}
+@media (max-width: 870px), (max-aspect-ratio: 1.02) {
+  #contracts {
+    grid-area: 4/2;
+    font-size: 12px;
+    margin: 2px 0 0;
+    padding: 6px;
+    gap: 4px;
+  }
+  #contracts i,
+  #contracts svg {
+    width: 14px;
+    height: 14px;
+  }
+  #shift {
+    grid-area: 1/1;
+    display: grid;
+    grid-template-columns: 1.13fr 1fr;
+    align-items: center;
+    gap: 5px 10px;
+    padding: 9px 14px;
+  }
+  #shift h1 {
+    font-size: clamp(22px, 5.9vw, 33px);
+  }
+  #shift .mkTag,
+  #shift small,
+  #shift p {
+    font-size: 11px;
+  }
+  #shift .segments,
+  #shift .lastOp {
+    display: none;
+  }
+  #shift .contractMeter {
+    padding: 3px 0;
+    font-size: 11px;
+  }
+  #shift .priorityTip {
+    display: none;
+  }
+  #shift .contractMeter .progressTrack {
+    margin-top: 2px;
+    height: 3px;
+  }
+  #shift .gold,
+  #shift .quickBatch,
+  #shift .shiftTools button {
+    font-size: 12px;
+    margin: 0;
+    padding: 7px 4px;
+    min-height: 30px;
+  }
+  #shift .gold {
+    grid-area: 2/1;
+  }
+  #shift .shiftTools {
+    gap: 4px;
+    grid-area: 2/2;
+  }
+  #shift .quickBatch {
+    grid-column: 1/-1;
+    justify-content: center;
+  }
+  #shift .shiftTools button {
+    font-size: 11px;
+  }
+  #shift p {
+    margin: 0;
+  }
+}
+@media (max-width: 730px) {
+  .market section {
+    padding: 14px 14px 0;
+  }
+  .market nav {
+    gap: 5px;
+    padding: 0 10px;
+  }
+  .market nav button:not(.client) {
+    font-size: clamp(10px, 3.1vw, 13px);
+    padding: 12px 3px;
+  }
+  .market nav .cross {
+    margin-left: auto;
+  }
+  .market nav span {
+    font-size: 12px;
+  }
+  .market nav span svg {
+    display: none;
+  }
+  .market h2 {
+    font-size: 32px;
+  }
+  .market .mkTag {
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+  .venue {
+    gap: 5px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .tier {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .venue button:not(.client),
+  .choice button:not(.client) {
+    font-size: 12px;
+    padding: 7px 8px;
+  }
+  .clients {
+    grid-auto-flow: row;
+    gap: 6px;
+    margin-bottom: 11px;
+  }
+  .client {
+    display: grid;
+    gap: 3px 8px;
+    grid-template-columns: 1fr 1fr;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .clientTop {
+    grid-column: 1/-1;
+    font-size: 12px;
+  }
+  .client > b,
+  .brief,
+  .terms {
+    font-size: 12px;
+  }
+  .terms {
+    text-align: right;
+  }
+  .brief {
+    display: none;
+  }
+  .demand .mkRow,
+  .demand .mkRow span,
+  .incident,
+  .market p {
+    font-size: 12px;
+  }
+  .scoreGrid {
+    gap: 3px;
+    margin: 7px 0;
+  }
+  .mkCue,
+  .sample {
+    font-size: 10px;
+    padding: 3px 0;
+  }
+  .bars {
+    height: 45px;
+  }
+  .mkCue button:not(.client) {
+    font-size: 10px;
+    padding: 6px 0;
+  }
+  .market footer {
+    margin: 12px -14px 0;
+    padding: 10px 14px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .market footer button:not(.client) {
+    font-size: 12px;
+    padding: 7px 9px;
+    min-height: 37px;
+  }
+  .market footer svg {
+    display: none;
+  }
+  .market footer strong {
+    font-size: 26px;
+  }
+  .market footer > div {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+  }
+  .market footer > span {
+    display: none;
+  }
+  .forecast,
+  .outlook,
+  .log {
+    font-size: 12px;
+    padding: 10px;
+  }
+  .result {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .result strong {
+    min-width: 56px;
+  }
+  .winnings {
+    gap: 10px;
+    font-size: 13px;
+  }
+  .winnings strong {
+    font-size: 26px;
+  }
+  .choice {
+    gap: 4px;
+  }
+  .choice b {
+    width: 100%;
+  }
+  .policies {
+    grid-template-columns: 1fr;
+  }
+  .policies button:not(.client) {
+    padding: 9px 12px;
+  }
+}
+@media (max-width: 480px) {
+  .market nav span {
+    display: none;
+  }
+  .market nav button.cross {
+    margin-left: auto;
+  }
+  .venue > div:first-child {
+    width: 100%;
+  }
+  .tier {
+    margin-left: 0;
+    margin-right: auto;
+  }
+  .market footer {
+    justify-content: space-between;
+  }
+  .mkCue button:not(.client) {
+    font-size: clamp(8px, 2.4vw, 11px);
+  }
+}
+@media (max-height: 620px) and (orientation: landscape) {
+  #shift {
+    display: block;
+  }
+  #shift .gold,
+  #shift .meterGroup {
+    margin: 6px 0;
+  }
+}
+
+.market .engGoal {
+  background: #1c3647;
+  border-left: 3px solid var(--mint);
+  padding: 11px 14px;
+  margin: 12px 0;
+}
+.engGoal p {
+  margin: 5px 0 0;
+}
+.engGoal .mkRow span {
+  white-space: nowrap;
+}
+#engineeringProgress {
+  color: var(--mist);
+  font-size: 13px;
+  margin: 8px 0;
+}
+#engineeringProgress b {
+  color: var(--mint);
+}
+.contractMeter.failed span {
+  color: #ffa081;
+}
+#shift #undoCue i {
+  height: 16px;
+  width: 16px;
+}
+@media (max-width: 870px), (max-aspect-ratio: 1.02) {
+  #engineeringProgress {
+    grid-column: 1/-1;
+    font-size: 11px;
+    margin: 0;
+  }
+  #shift .contractMeter {
+    padding: 3px 0;
+    font-size: 11px;
+  }
+  #shift .priorityTip {
+    display: none;
+  }
+  .market .engGoal {
+    font-size: 12px;
+  }
+}
+.campus {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 18px;
+}
+.campus article {
+  padding: 16px;
+  background: var(--panel);
+  border-radius: 10px;
+  display: grid;
+  grid-template-columns: 65px 1fr auto;
+  align-items: center;
+  gap: 5px 10px;
+}
+.campus img {
+  width: 65px;
+  height: 68px;
+  object-fit: contain;
+  grid-row: 1/3;
+}
+.campus h3,
+.campus span {
+  grid-column: 2/-1;
+  margin: 0;
+}
+.campus span {
+  color: var(--gold);
+  font-size: 12px;
+}
+.campus p {
+  grid-column: 1/-1;
+  min-height: 36px;
+}
+.campus b {
+  grid-column: 1/3;
+  color: var(--mint);
+  font-size: 13px;
+}
+.campus button:disabled {
+  opacity: 0.8;
+}
+.campus button[data-invest] {
+  font-size: 12px;
+}
+.market details {
+  font-size: 13px;
+  color: var(--mist);
+}
+.market summary {
+  cursor: pointer;
+}
+.market details .mkRow {
+  padding: 5px 0;
+}
+@media (max-width: 800px) {
+  .campus {
+    grid-template-columns: 1fr;
+  }
+  .campus article {
+    grid-template-columns: 52px auto;
+    padding: 12px;
+  }
+  .campus article img {
+    width: 52px;
+    height: 55px;
+  }
+  .campus b,
+  .campus button[data-invest] {
+    grid-column: 1/-1;
+  }
+  .campus p {
+    min-height: 0;
+  }
+}
+@media (max-width: 540px) {
+  .market nav span {
+    display: none;
+  }
+  .market nav button.cross {
+    margin-left: auto;
+    width: 22px;
+  }
+  .market nav {
+    gap: 3px;
+  }
+}
+@media (min-width: 731px) and (max-height: 810px) {
+  .market section {
+    padding-top: 12px;
+  }
+  .market h2 {
+    font-size: 38px;
+    margin: 3px 0;
+  }
+  .market nav button:not(.client) {
+    padding-block: 10px;
+  }
+  .client {
+    padding: 10px 13px;
+    gap: 4px;
+  }
+  .venue,
+  .clients {
+    margin-bottom: 12px;
+  }
+  .bars {
+    height: 48px;
+  }
+  .market footer {
+    margin-top: 12px;
+    padding-block: 10px;
+  }
+}

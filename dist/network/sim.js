@@ -1,14 +1,15 @@
 'use strict';
 // The simulation is independent of the renderer. Every request traverses
-// individual FIFO link, switching and compute queues on a 50 ms clock.
+// individual link, switching and compute queues on a 50 ms clock.
 const Network = (() => {
   const hz = 20,
     cols = 7;
   const cjs = typeof module !== 'undefined' && module.exports;
   const tech = () => (cjs ? require('./research.js') : Research);
+  const market = () => (cjs ? require('./contracts.js') : Contracts);
   const plant = () => (cjs ? require('./pipeline.js') : Pipeline);
   const fabric = (n) => n.type === 'switch' || n.type === 'relay';
-  const mode = (n) => (n.mode === 'auto' ? n.clock : n.mode);
+  const mode = (n) => (n.mode === 'drain' ? 'drain' : n.opsMode || (n.mode === 'auto' ? n.clock : n.mode));
   const incident = (round) =>
     typeof module !== 'undefined' && module.exports
       ? require('./incident.js').incidentMission(round)
@@ -129,7 +130,7 @@ const Network = (() => {
       4,
       2,
       400,
-      'Connect the switch to the AI rack.',
+      'Link the switch to the AI rack to unlock live contracts.',
       'Select SW-01 and then GPU-01. The patch tool also works by dragging. The blue web service is already live.',
     ],
     [
@@ -274,6 +275,7 @@ const Network = (() => {
     constructor(save) {
       this.s = save?.version === 1 ? copy(save) : fresh();
       tech().init(this);
+      market().init(this);
       this.s.traces ??= [null, null];
       if (!Array.isArray(this.s.rotation)) this.s.rotation = [0, 0, 0];
       this.events = [];
@@ -288,7 +290,9 @@ const Network = (() => {
       return fiber(a, b);
     }
     get m() {
-      return Number.isInteger(this.s.incident) ? incident(this.s.incident) : mission(this.s.stage);
+      if (Number.isInteger(this.s.incident)) return incident(this.s.incident);
+      if (this.s.career.engaged) return market().mission(this);
+      return mission(this.s.stage);
     }
     get nodes() {
       return this.s.nodes;
@@ -321,7 +325,9 @@ const Network = (() => {
       return this.supply + tech().backup(this);
     }
     get supply() {
-      return 14 + this.nodes.filter((n) => n.type === 'power' && !n.off).reduce((a, n) => a + n.level * 16, 0);
+      const power =
+        14 + this.nodes.filter((n) => n.type === 'power' && !n.off).reduce((a, n) => a + n.level * 16, 0);
+      return Math.min(power, this.s.career.active?.limit ?? Infinity);
     }
     get factor() {
       return Math.min(1, this.capacity / Math.max(1, this.watts));
@@ -336,28 +342,50 @@ const Network = (() => {
       return this.links.filter((l) => l.a === n.uid || l.b === n.uid);
     }
     ports(n) {
-      return kit[n.type].ports + (fabric(n) ? 2 * (n.level - 1) : n.type === 'edge' ? n.level - 1 : 0);
+      return (
+        kit[n.type].ports +
+        (fabric(n)
+          ? 2 * (n.level - 1)
+          : n.type === 'edge'
+            ? n.level - 1 + (this.s.career.projects.includes('backbone') ? 2 : 0)
+            : 0)
+      );
     }
     draw(n) {
-      if (n.off) return 0;
+      if (this.disabled(n)) return 0;
       const multiplier = mode(n) === 'boost' ? 1.65 : mode(n) === 'eco' ? 0.62 : 1;
       return Math.ceil(kit[n.type].watts * (1 + 0.46 * (n.level - 1)) * multiplier);
     }
     cooled(n) {
       return this.nodes.some(
-        (c) => c.type === 'cool' && !c.off && Math.max(Math.abs(c.x - n.x), Math.abs(c.y - n.y)) <= c.level + 1,
+        (c) =>
+          c.type === 'cool' &&
+          !this.disabled(c) &&
+          Math.max(Math.abs(c.x - n.x), Math.abs(c.y - n.y)) <= c.level + 1,
       );
     }
     disabled(n) {
-      return !n || n.off || this.s.trial === n.uid;
+      return !n || n.off || !!n.sleep || this.s.trial === n.uid;
     }
     rate(n) {
       if (this.disabled(n)) return 0;
-      if (n.type === 'fiber') return [0, 8, 20, 48][n.level];
+      const projects = this.s.career.projects;
+      if (n.type === 'fiber') {
+        const trunk =
+          projects.includes('backbone') && (this.by(n.a)?.type === 'relay' || this.by(n.b)?.type === 'relay');
+        return [0, 8, 20, 48][n.level] * (trunk ? 1.25 : 1);
+      }
       const base = (kit[n.type].rate || 0) * [0, 1, 2, 3.5][n.level];
       return (
         base *
-        (mode(n) === 'boost' ? 1.55 : mode(n) === 'eco' ? 0.78 : 1) *
+        (mode(n) === 'boost'
+          ? 1.55
+          : mode(n) === 'eco' && !(n.cooled && projects.includes('liquid'))
+            ? 0.78
+            : 1) *
+        (n.cooled && projects.includes('foundry') && ['capture', 'trainer', 'registry'].includes(n.type)
+          ? 2
+          : 1) *
         (n.temp >= 83 ? 0.56 : 1) *
         this.powerFactor
       );
@@ -385,7 +413,9 @@ const Network = (() => {
     }
     saveEdit() {
       const { nodes, links, cash, rows, dispatch } = this.s;
-      const design = this.all.map(({ queue, tokens, load, used, temp, produced, clock, ...n }) => n);
+      const design = this.all.map(
+        ({ queue, tokens, load, used, temp, produced, clock, opsMode, sleep, ...n }) => n,
+      );
       this.edits.push({ design, cash: cash - this.s.research.income, rows, dispatch });
       if (this.edits.length > 50) this.edits.shift();
     }
@@ -443,7 +473,7 @@ const Network = (() => {
     get expansion() {
       const rows = this.s.rows;
       if (rows === 3) return { name: 'D', cost: 250 };
-      if (rows >= 6 || !tech().annex(this)) return null;
+      if (rows >= 6 || (!tech().annex(this) && this.s.career.won < (rows === 4 ? 5 : 12))) return null;
       return { name: 'ABCDEF'[rows], cost: rows === 4 ? 500 : 750 };
     }
     expand() {
@@ -529,6 +559,7 @@ const Network = (() => {
         (['normal', 'boost', 'eco', 'drain'].includes(value) || (value === 'auto' && this.has('governor')))
       ) {
         this.saveEdit();
+        delete n.opsMode;
         n.mode = value;
         n.clock = 'normal';
       } else if (key === 'inference' && n.type === 'cache' && this.has('cloud')) {
@@ -536,6 +567,7 @@ const Network = (() => {
         n.inference = !!value;
       } else if (key === 'off' && n.type !== 'edge') {
         this.saveEdit();
+        delete n.sleep;
         n.off = !!value;
         if (n.off) this.flush(n);
       } else if (key === 'dispatch' && n.type === 'edge' && ['least', 'round', 'primary'].includes(value)) {
@@ -576,7 +608,7 @@ const Network = (() => {
       this.edits = [];
       return this.change('warning', this.label(part) + ' offline · Failover active');
     }
-    route(kind, repeat) {
+    route(kind, repeat, render = false) {
       // Estimate arrival times through both switch fabrics and links. Reservations
       // keep several simultaneous requests from piling onto a single replica.
       const best = new Map([[1, { cost: 0, path: [1] }]]),
@@ -593,7 +625,7 @@ const Network = (() => {
           if (
             !fabric(n) &&
             n.type !== (kind ? 'gpu' : 'cpu') &&
-            !(n.type === 'cache' && (kind ? n.inference : repeat))
+            !(n.type === 'cache' && (kind ? !render && n.inference : repeat))
           )
             continue;
           const cost = from.cost + wait(l) + wait(n);
@@ -616,7 +648,7 @@ const Network = (() => {
     finish(p, ok) {
       if (p.production) return plant().finished(this, p, ok);
       const latency = (this.s.time - p.born + 1) * 50;
-      const good = ok && latency <= 1000;
+      const good = p.client ? market().finish(this, p, ok, latency) : ok && latency <= 1000;
       if (good) {
         this.s.total++;
         if (this.has('cloud') && p.k === 1 && this.by(p.path.at(-1))?.type === 'cache') {
@@ -630,10 +662,12 @@ const Network = (() => {
       this.s.log.push({ t: this.s.time, k: p.k, good, latency: ok ? latency : 0, cached: good && p.cached });
       if (ok && this.s.time % 3 === 0) this.events.push({ kind: 'deliver', uid: p.path.at(-1) });
     }
-    arrive(k) {
+    arrive(k, client) {
       const s = this.s;
-      const repeat = k === 0 && s.serial++ % 10 < (s.stage >= 4 ? 7 : 3);
-      const route = this.route(k, repeat);
+      const repeat =
+        k === 0 &&
+        (client ? (s.serial++ * 37) % 100 < client.repeat * 100 : s.serial++ % 10 < (s.stage >= 4 ? 7 : 3));
+      const route = this.route(k, repeat, client?.kind === 'batch');
       const p = {
         born: s.time,
         k,
@@ -641,6 +675,10 @@ const Network = (() => {
         i: 0,
         cached: !k && route && this.by(route.at(-1))?.type === 'cache',
       };
+      if (client) {
+        p.client = client.kind;
+        p.cue = s.career.active.cue;
+      }
       if (!route) return this.finish(p, false);
       for (const u of route.slice(1)) this.reserved.set(u, (this.reserved.get(u) || 0) + 1);
       this.enqueue(p);
@@ -649,9 +687,20 @@ const Network = (() => {
       const n = this.by(p.path[p.i]);
       if (this.disabled(n) || n.queue.length >= 24) return this.finish(p, false);
       p.entered = this.s.time + (p.i ? 1 : 0);
-      n.queue.push(p);
+      const priority = this.s.career.active?.priority;
+      if (priority && priority !== 'fifo' && n.queue.length) {
+        const rank = (q) => (q.client === priority ? 0 : q.client === 'batch' || q.production ? 2 : 1);
+        const pos = n.queue.findIndex((q) => rank(q) > rank(p));
+        if (pos >= 0) n.queue.splice(pos, 0, p);
+        else n.queue.push(p);
+      } else n.queue.push(p);
       if (n.type === 'fiber')
-        this.pulses.push({ uid: n.uid, from: p.path[p.i - 1], k: p.k, time: this.s.time });
+        this.pulses.push({
+          uid: n.uid,
+          from: p.path[p.i - 1],
+          k: p.client === 'batch' ? 5 : p.k,
+          time: this.s.time,
+        });
     }
     stats() {
       const s = this.s,
@@ -674,7 +723,9 @@ const Network = (() => {
         Math.max(0, ...this.nodes.filter((n) => compute(n) && !n.off).map((n) => n.temp)),
       );
       const good =
-        sent.every((n, i) => n > 0 && (ok[i] / n) * 100 >= this.target - 0.001) &&
+        (s.career.active
+          ? sent.some(Boolean) && sent.every((n, i) => !n || (ok[i] / n) * 100 >= this.target - 0.001)
+          : sent.every((n, i) => n > 0 && (ok[i] / n) * 100 >= this.target - 0.001)) &&
         s.elapsed >= hz * 1.5 &&
         this.factor >= 1;
       const hitRate = hits / seconds;
@@ -709,7 +760,7 @@ const Network = (() => {
         if (s.history.length > 36) s.history.shift();
         s.best = Math.max(s.best, Math.round(a.rate[0] + a.rate[1]));
       }
-      if (s.ready) return;
+      if (s.ready || s.career.engaged) return;
       if (a.good && a.extra) s.hold += 0.25;
       else s.hold = 0;
       if (s.hold >= this.need) {
@@ -734,7 +785,7 @@ const Network = (() => {
       return this.change('recover', 'Build mode · Start the next job when ready');
     }
     advance() {
-      if (!this.s.ready) return false;
+      if (!this.s.ready || this.s.career.engaged) return false;
       const s = this.s;
       if (Number.isInteger(s.incident)) return false;
       s.traces = [null, null];
@@ -756,6 +807,7 @@ const Network = (() => {
     step() {
       const s = this.s;
       if (s.ready && !s.freeBuild) return;
+      if (s.career.active) market().before(this);
       s.time++;
       s.elapsed++;
       while (s.log.length && s.log[0].t <= s.time - hz * 5) s.log.shift();
@@ -767,13 +819,15 @@ const Network = (() => {
             const k = p.path[i];
             this.reserved.set(k, (this.reserved.get(k) || 0) + 1);
           }
-      for (const k of [0, 1]) {
-        s.arrivals[k] += this.m[1 + k];
-        while (s.arrivals[k] >= hz) {
-          s.arrivals[k] -= hz;
-          this.arrive(k);
+      if (s.career.active) market().arrivals(this);
+      else
+        for (const k of [0, 1]) {
+          s.arrivals[k] += this.m[1 + k];
+          while (s.arrivals[k] >= hz) {
+            s.arrivals[k] -= hz;
+            this.arrive(k);
+          }
         }
-      }
       const next = [];
       for (const n of this.all) {
         if (this.disabled(n)) continue;
@@ -798,10 +852,10 @@ const Network = (() => {
           n.load = rate ? Math.min(1, n.used / rate) : 0;
           n.used = 0;
           if (compute(n)) {
-            const ambient = s.stage < 3 ? 28 : 40;
+            const ambient = s.career.active ? 32 + s.career.active.heat : s.stage < 3 ? 28 : 40;
             const heat =
               (n.off ? 0 : n.load) *
-              (s.stage < 3 ? 42 : 59) *
+              (s.career.active ? 54 : s.stage < 3 ? 42 : 59) *
               (mode(n) === 'boost' ? 1.33 : mode(n) === 'eco' ? 0.78 : 1);
             const target = Math.max(27, ambient + heat - (n.cooled ? 38 : 0));
             n.temp = clamp(n.temp + (target - n.temp) * 0.42, 25, 104);
@@ -811,9 +865,11 @@ const Network = (() => {
       if (this.has('capture')) plant().step(this);
       if (!Number.isInteger(s.incident) && s.research.unlocked.length) tech().step(this);
       if (s.time % 5 === 0) this.progress();
+      if (s.career.active) market().after(this);
     }
     diagnosis(n) {
       if (this.s.trial === n.uid) return ['Outage', 'This device is offline for the drill. Route around it.'];
+      if (n.sleep) return ['Standby', 'Automation has paused this chiller to conserve power.'];
       if (n.off) return ['Off', 'Enable this device to restore service.'];
       if (n.type === 'battery') return tech().batteryStatus(this);
       if (['capture', 'trainer', 'registry'].includes(n.type)) return plant().status(this, n);
