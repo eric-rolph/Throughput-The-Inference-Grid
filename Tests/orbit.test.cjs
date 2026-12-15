@@ -3,7 +3,8 @@
 // Run with node --test Tests/orbit.test.cjs. No browser or npm packages needed.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Run, HZ, at, get, preview, isRack, source, network, watt, dist, range } = require('../dist/sim.js');
+const { Run, HZ, at, get, preview, isRack, source, network, watt, dist, range, dailySeed } =
+  require('../dist/orbital/sim.js');
 
 const save = (r) => JSON.parse(JSON.stringify(r.save()));
 const tick = (r, ticks) => {
@@ -358,7 +359,6 @@ test('cash out only awards a completed shift once', () => {
 });
 
 test('daily challenges stay fixed for a UTC day and change on the next days', () => {
-  const { dailySeed } = require('../dist/sim.js');
   const day = Date.UTC(2026, 11, 14);
   assert.equal(dailySeed(day), dailySeed(day + 86399999));
   const week = Array.from({ length: 7 }, (_, i) => new Run('daily', dailySeed(day + 86400000 * i)));

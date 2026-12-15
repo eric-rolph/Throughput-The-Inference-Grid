@@ -22,8 +22,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: "24"
-      - name: Run browser simulation tests
-        run: node --test Tests/orbit.test.cjs
+      - name: Run factory and orbital simulation tests
+        run: node --test Tests/factory.test.cjs Tests/challenge.test.cjs Tests/orbit.test.cjs
 
   sim-tests:
     # sim-tests.yml already runs this suite on pull requests.

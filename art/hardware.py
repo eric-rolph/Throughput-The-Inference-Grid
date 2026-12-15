@@ -16,7 +16,7 @@ import sys
 import bpy
 from mathutils import Vector
 
-OUT = Path(__file__).resolve().parents[1] / "dist" / "art"
+OUT = Path(__file__).resolve().parents[1] / "dist" / "orbital" / "art"
 OUT.mkdir(exist_ok=True, parents=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060f1d">
+<title>Throughput · The Inference Grid</title>
+<link rel="icon" href="art/core.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="deck" tabindex="0" aria-label="Station grid. Use arrow keys to choose a tile and Enter to interact."></canvas>
+<header id="top">
+  <div class="brand">
+    <svg width="42" height="46" viewBox="0 0 44 48" fill="none" aria-hidden="true">
+      <path fill="#83f8ee" d="M22 1 43 12.6 22 24 1 12.6ZM22 8l-8 4.5 8 4.4 8-4.4Z" fill-rule="evenodd"/>
+      <path fill="#38dcd9" d="M1 18l21 11.5L43 18v7L22 36.5 1 25Z"/>
+      <path fill="#2f9ebd" d="M1 30l17 9.3V47L1 37ZM43 30l-17 9.3V47l17-10Z"/>
+    </svg>
+    <div>THROUGHPUT<small>The Inference Grid</small></div>
+  </div>
+  <div id="stats"></div>
+  <nav>
+    <button class="icon" id="sound" aria-label="Mute audio" data-tip="Audio · M"></button>
+    <button class="icon" id="help" aria-label="How to play" data-tip="How to play · ?" data-icon="help"></button>
+    <button class="icon" id="menu" aria-label="Game menu" data-tip="Game menu · Esc" data-icon="menu"></button>
+  </nav>
+</header>
+<main id="mission" class="panel">
+  <div class="contractHead"><span id="stage"></span><div id="steps"></div></div>
+  <h1 id="title"></h1>
+  <div id="goals"></div>
+  <div id="forecast"></div>
+  <div id="actions"></div>
+</main>
+<div id="assist" class="panel" aria-live="polite"></div>
+<aside id="inspector" class="panel" hidden></aside>
+<div id="viewtools">
+  <div class="group">
+    <button class="icon" data-action="power" data-icon="power" data-tip="Power zones · P" aria-label="Power zones"></button>
+    <button class="icon" data-action="heat" data-icon="heat" data-tip="Temperature · H" aria-label="Temperature"></button>
+  </div>
+  <div class="group">
+    <button class="icon" data-action="rotate" data-icon="rotate" data-tip="Rotate grid · R" aria-label="Rotate grid"></button>
+    <button class="icon" data-action="in" data-icon="plus" data-tip="Zoom in · +" aria-label="Zoom in"></button>
+    <button class="icon" data-action="fit" data-icon="fit" data-tip="Center grid · F" aria-label="Center grid"></button>
+    <button class="icon" data-action="out" data-icon="minus" data-tip="Zoom out · −" aria-label="Zoom out"></button>
+  </div>
+</div>
+<div id="bottom">
+  <div id="dock" class="panel">
+    <div id="hardware"></div>
+    <div class="edit">
+      <button class="icon" data-action="undo" data-icon="undo" data-tip="Undo during planning · Ctrl Z" aria-label="Undo"></button>
+      <button class="icon" data-action="clear" data-icon="cursor" data-tip="Inspect · Esc" aria-label="Inspect"></button>
+    </div>
+  </div>
+</div>
+<div id="tooltip" hidden></div>
+<div id="toast" role="status"></div>
+<dialog id="modal"></dialog>
+<script src="sim.js"></script>
+<script src="board.js"></script>
+<script src="audio.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

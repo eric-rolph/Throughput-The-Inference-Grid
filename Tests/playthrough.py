@@ -1,4 +1,4 @@
-"""Optional desktop UI acceptance test. Requires Python Playwright and Chrome.
+"""Optional orbital edition UI acceptance test. Requires Python Playwright and Chrome.
 Uses visible buttons and keyboard controls, with no simulation or time overrides.
 """
 from pathlib import Path
@@ -6,7 +6,7 @@ import sys
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
-INDEX = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / 'dist/index.html'
+INDEX = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / 'dist/orbital/index.html'
 SHOTS = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
 
 # Same campaign decisions as orbit.test.cjs. A number selects a build tool.

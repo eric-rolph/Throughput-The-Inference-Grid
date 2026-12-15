@@ -708,7 +708,7 @@
         '</p>' +
         (globalThis.throughputArt || location.protocol === 'file:'
           ? ''
-          : '<p><a href="classic/">Play Unity Classic</a></p>'),
+          : '<p><a href="../">Play the factory edition</a> · <a href="/classic/">Play Unity Classic</a></p>'),
     );
   }
   function help() {
