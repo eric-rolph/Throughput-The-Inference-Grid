@@ -8,6 +8,7 @@
 <link rel="icon" href="network/props/switch.png">
 <link rel="stylesheet" href="network/ui.css">
 <link rel="stylesheet" href="network/research.css">
+<link rel="stylesheet" href="network/contracts.css">
 </head>
 <body>
 <header>
@@ -49,6 +50,19 @@
   </section>
   <section id="bench" aria-label="Tools"></section>
   <aside id="rail">
+    <section id="shift" aria-label="Contract operations" hidden>
+      <div class="mkIntro" id="missionIntro"></div>
+      <div id="missionProgress"></div>
+      <div id="engineeringProgress"></div>
+      <button class="quickBatch" id="dispatchBatch" hidden></button>
+      <button class="gold" id="liveBoard" data-action="contracts"></button>
+      <div class="shiftTools">
+        <button data-market="rules">Automation</button>
+        <button id="undoCue" aria-label="Rewind this cue" hidden><i data-icon="undo"></i> Cue</button>
+        <button id="orders" data-market="leave">Work orders</button>
+      </div>
+      <p class="lastOp" id="opAction"></p>
+    </section>
     <section id="ticket">
       <div class="eyeline"><span id="jobNo"></span><button data-action="plan" aria-label="Mission details" data-icon="next"></button></div>
       <h1 id="job"></h1>
@@ -59,6 +73,7 @@
       <button class="cta" data-action="test" id="test" hidden></button>
       <div id="advanceBuild" hidden></div>
       <button id="hintButton" data-action="plan"><i data-icon="hint"></i>Get a hint</button>
+      <button data-action="contracts" id="contracts" title="Contracts · C" hidden><i data-icon="pulse"></i> Live contracts <i data-icon="next"></i></button>
     </section>
     <section id="discovery" aria-label="Research projects"></section>
     <section id="traffic">
@@ -82,6 +97,11 @@
 <script src="network/sound.js"></script>
 <script src="network/hall.js"></script>
 <script src="network/research-ui.js"></script>
+<script src="network/offers.js"></script>
+<script src="network/ops.js"></script>
+<script src="network/contracts.js"></script>
+<script src="network/forecast.js"></script>
+<script src="network/contracts-ui.js"></script>
 <script src="network/game.js"></script>
 </body>
 </html>

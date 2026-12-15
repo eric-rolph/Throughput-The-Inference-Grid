@@ -194,7 +194,9 @@ const Pipeline = (() => {
       line.wait = limits(w, n);
       if (!line.wait) {
         line.work = Math.max(0, line.work - w.rate(n) / 4);
-        if (!line.pending && !line.work) {
+        if (!line.pending && !line.work && w.s.career.active?.holdProduction)
+          line.wait = ['Paused', 'Live traffic has priority. Adjust the production rule in Contracts.'];
+        else if (!line.pending && !line.work) {
           const batch = prepare(w, n, counts);
           line.wait = batch.wait || null;
           if (!line.wait) {
