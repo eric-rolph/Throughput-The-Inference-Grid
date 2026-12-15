@@ -2,15 +2,32 @@ name: Deploy to Cloudflare Workers
 
 on:
   push:
-    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 concurrency:
-  group: production
+  # A PR check must never cancel a production deploy.
+  group: ${{ github.ref == 'refs/heads/main' && 'production' || format('orbit-{0}', github.ref) }}
   cancel-in-progress: true
 
 jobs:
+  orbit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - name: Run browser simulation tests
+        run: node --test Tests/orbit.test.cjs
+
   sim-tests:
+    # sim-tests.yml already runs this suite on pull requests.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -25,7 +42,8 @@ jobs:
         run: dotnet test Tests/SimTests/Throughput.SimTests.csproj --configuration Release
 
   deploy:
-    needs: sim-tests
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [sim-tests, orbit-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

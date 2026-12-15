@@ -38,3 +38,10 @@ node_modules/
 # --- OS ---
 Thumbs.db
 .DS_Store
+
+# Local single-file exports and optional Blender kit
+/Throughput.html
+/hardware.blend
+/hardware.blend1
+/screenshots/
+__pycache__/

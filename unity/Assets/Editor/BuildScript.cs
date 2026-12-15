@@ -10,7 +10,9 @@ public static class BuildScript
     public static void BuildWebGL()
     {
         string projectRoot = Directory.GetParent(Application.dataPath).Parent.FullName;
-        string outputDir = Path.Combine(projectRoot, "dist");
+        // Unity can replace the entire target directory. The browser edition
+        // owns dist/index.html and the assets alongside it.
+        string outputDir = Path.Combine(projectRoot, "dist", "classic");
 
         // Brotli + JS decompression fallback: Cloudflare static assets cap files at
         // 25 MiB, and the fallback avoids any Content-Encoding header requirements.
@@ -35,6 +37,7 @@ public static class BuildScript
         {
             Debug.LogError($"WebGL build failed: {report.summary.result}");
             EditorApplication.Exit(1);
+            return;
         }
 
         // Post-process the template page: kill the browser context menu
