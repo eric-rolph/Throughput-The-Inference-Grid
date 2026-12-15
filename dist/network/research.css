@@ -1,0 +1,847 @@
+/* Engineering workbench */
+.chips,
+.partSpec,
+.legend,
+.legend span,
+.meter .row,
+.autoRow,
+.quickParts,
+.stock,
+.lineup,
+.finalTech,
+.seal,
+.tileArt,
+.heroArt {
+  display: flex;
+  align-items: center;
+}
+.chips {
+  gap: 5px;
+  font-weight: 700;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.chips svg {
+  width: 18px;
+  height: 18px;
+}
+#floorbar #tech {
+  color: #c7edff;
+  background: #1d435a;
+  border-color: #5389a4;
+}
+#floorbar #tech.researchReady,
+.prize .chips,
+.labTitle .chips {
+  color: #0e3342;
+  background: #74f3cc;
+  border-color: #74f3cc;
+}
+#floorbar #tech:hover {
+  filter: brightness(1.18);
+}
+#ticket.building :is(#criteria, #line, .track, #hintButton),
+#ticket:has(#test:not([hidden])) #hintButton {
+  display: none;
+}
+#discovery {
+  padding: 12px var(--pad);
+  background: #1c3141;
+  color: white;
+  border-bottom: 1px solid #162d3b;
+}
+.jumpLab {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 50px;
+  gap: 10px;
+}
+.jumpLab img,
+.jumpLab > svg:first-child {
+  width: 46px;
+  height: 48px;
+  object-fit: contain;
+}
+.jumpLab > svg:last-child {
+  margin-left: auto;
+  width: 17px;
+}
+.jumpLab b {
+  font-size: 16px;
+  color: #97f4db;
+}
+.jumpLab small {
+  font-size: 12px;
+  font-weight: 500;
+  color: #e0eff6;
+  display: block;
+  margin-top: 3px;
+  line-height: 1.3;
+}
+.stock {
+  font-size: 12px;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 10px 0 3px;
+}
+.stock b {
+  color: #ffdb70;
+  font-size: 15px;
+}
+.stock span:nth-of-type(2) b {
+  color: #ff96c3;
+}
+.stock span:last-child b {
+  color: var(--mint);
+}
+.stock i {
+  opacity: 0.6;
+}
+.quickParts {
+  gap: 5px;
+  margin-top: 10px;
+}
+.quickParts button {
+  flex: 1;
+  max-width: 58px;
+  flex-direction: column;
+  border: 1px solid #506578;
+  background: #2c455b;
+  border-radius: 6px;
+  gap: 1px;
+  padding: 3px;
+  font-size: 13px;
+}
+.quickParts img {
+  width: 33px;
+  height: 33px;
+  object-fit: contain;
+}
+.quickParts .on,
+.quickParts button:hover {
+  border-color: #ffba80;
+  color: #ffbb87;
+}
+.autoRow {
+  gap: 5px;
+}
+.autoRow .flat {
+  background: #d8edfa;
+  color: #163043;
+  min-height: 32px;
+  margin-top: 8px;
+  padding: 5px;
+  font-size: 12px;
+}
+.autoRow button[data-action='ship'] {
+  background: var(--mint);
+}
+.orderWin {
+  width: min(495px, 96vw);
+  padding: 20px 24px;
+  scrollbar-width: thin;
+}
+.orderWin .data {
+  padding: 4px 0;
+}
+.orderWin .bonus {
+  font-size: 12px;
+  margin: 5px 0;
+}
+.orderWin p {
+  font-size: 14px;
+  margin: 5px 0;
+}
+.orderWin h3 {
+  margin-bottom: 0;
+}
+.prize {
+  padding: 14px 18px 16px;
+  background: linear-gradient(125deg, #203a50, #132636);
+  color: #fff;
+  margin: 14px -24px 0;
+}
+.prize > .row {
+  font-size: 17px;
+}
+.prize .chips,
+.labTitle .chips {
+  padding: 4px 9px;
+  border-radius: 6px;
+}
+.prizeList {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.prizeList button {
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  background-color: #2b465b;
+  border: 1px solid #506d82;
+  min-height: 114px;
+  border-radius: 8px;
+  padding: 6px 1px 8px;
+}
+.prizeList button:hover {
+  border-color: #97efdc;
+}
+.prizeList small {
+  color: #bddae7;
+  font-size: 12px;
+  font-weight: 500;
+}
+.prizeList img,
+.prizeList svg {
+  height: 54px;
+  width: 60px;
+  object-fit: contain;
+}
+.prize .flat {
+  font-size: 13px;
+  background: #203344;
+  border-color: #5e7d93;
+  min-height: 34px;
+}
+#modal.labMap {
+  padding: 0;
+  width: min(1070px, 96vw);
+  max-width: 96vw;
+  scrollbar-width: thin;
+  background: #112232;
+}
+.researchMap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 318px;
+}
+.blueprint {
+  color: #f3fbff;
+  padding: 24px 28px 17px;
+  background:
+    radial-gradient(circle at 1px 1px, #6589ac2b 1px, transparent 1.4px) 0 0/16px 16px,
+    linear-gradient(125deg, #1b3448, #112130);
+}
+.labTitle .serial {
+  color: #b6d2e2;
+  font-size: 13px;
+}
+.labTitle h2 {
+  font-size: 40px;
+  margin: 6px 0 4px;
+}
+.labTitle .chips {
+  font-size: 22px;
+  padding: 8px 14px;
+  gap: 8px;
+}
+.labTitle .chips svg {
+  width: 24px;
+  height: 24px;
+}
+.lane0 {
+  --color: #ffcf72;
+}
+.lane1 {
+  --color: #74d5ff;
+}
+.lane2 {
+  --color: #72ecb8;
+}
+.lane h3 {
+  font-size: 12px;
+  line-height: 1.4;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--color);
+  margin: 18px 0 7px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.lane h3:after {
+  content: '';
+  background: var(--color);
+  height: 1px;
+  opacity: 0.2;
+  flex: 1;
+}
+.techNode {
+  color: #e7f6ff;
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 94px;
+  border: 1px solid #4b6576;
+  background: linear-gradient(130deg, #2c4459, #22384a);
+  border-radius: 8px;
+  gap: 5px;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 9px;
+}
+.techNode:hover {
+  border-color: var(--color);
+}
+.techNode.known {
+  background: #1b4347;
+  border-color: #497b79;
+}
+.techNode.ready {
+  background: linear-gradient(130deg, #2b505d, #244958);
+  border-color: #6fd5c9;
+}
+.techNode[aria-pressed='true'] {
+  outline: 2px solid var(--color);
+  outline-offset: 2px;
+}
+.seal {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  color: #b3c6d4;
+}
+.seal svg {
+  width: 13px;
+  height: 13px;
+}
+.known .seal,
+.ready .seal {
+  color: #80f2ca;
+}
+.seal .chips {
+  font-size: 12px;
+  gap: 3px;
+}
+.tileArt {
+  width: 35%;
+  max-width: 71px;
+  height: 70px;
+  justify-content: center;
+  color: var(--color);
+  flex-shrink: 0;
+}
+.tileArt img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 4px #08172860);
+}
+.tileArt svg {
+  width: 55%;
+  height: auto;
+  stroke-width: 1.6;
+}
+.tileText {
+  display: block;
+  line-height: 1.15;
+}
+.tileText b {
+  display: block;
+  font-size: 15px;
+}
+.tileText small {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #bed5e4;
+}
+.traceLine {
+  position: relative;
+  background: #668495;
+  height: 2px;
+  flex: 0 0 25px;
+}
+.traceLine:after {
+  content: '';
+  display: block;
+  position: absolute;
+  right: 3px;
+  top: -3px;
+  border-top: 2px solid #8eb5c7;
+  border-right: 2px solid #8eb5c7;
+  transform: rotate(45deg);
+  width: 6px;
+  height: 6px;
+}
+.known + .traceLine {
+  background: var(--mint);
+}
+.finalTech {
+  --color: #dcacff;
+  margin-top: 22px;
+  align-items: center;
+  gap: 14px;
+}
+.finalTech .techNode {
+  min-height: 61px;
+  max-width: 280px;
+  background: linear-gradient(125deg, #513b6b, #2c2f4d);
+  border-color: #876ba4;
+}
+.finalTech .tileArt {
+  height: 42px;
+}
+.finalTech > span {
+  font-size: 13px;
+  color: #d8c3f9;
+}
+.legend {
+  font-size: 12px;
+  color: #abc6d8;
+  gap: 16px;
+  margin-top: 17px;
+}
+.legend span {
+  gap: 6px;
+}
+.legend svg {
+  width: 15px;
+  height: 15px;
+}
+.schematic {
+  background: var(--cream);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+}
+.schematic .cross {
+  padding: 4px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #dfe7eb;
+}
+.heroArt {
+  height: 150px;
+  justify-content: center;
+  background: radial-gradient(closest-side, #cad8dd, transparent);
+}
+.heroArt img {
+  width: 145px;
+  height: 138px;
+  object-fit: contain;
+  filter: drop-shadow(0 9px 8px #19395330);
+}
+.heroArt svg {
+  width: 78px;
+  height: 78px;
+  stroke-width: 1.2;
+}
+.schematic h2 {
+  font-size: 33px;
+  margin: 8px 0;
+}
+.schematic p {
+  font-size: 14px;
+  margin: 0 0 14px;
+}
+.partSpec {
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.partSpec svg {
+  width: 17px;
+  height: 17px;
+  color: #576a7c;
+}
+.partSpec svg:not(:first-child) {
+  margin-left: 9px;
+}
+.leads {
+  justify-content: start;
+  margin-top: 17px;
+  font-size: 14px;
+  color: #08678b;
+}
+.leads svg {
+  height: 15px;
+  width: 15px;
+}
+.labActions {
+  margin-top: auto;
+  padding-top: 20px;
+}
+.labActions .stock {
+  background: #1c3141;
+  color: #eff8fc;
+  padding: 10px;
+  margin-top: 14px;
+  border-radius: 6px;
+}
+.meter {
+  font-size: 13px;
+  border-bottom: 4px solid #cdd6db;
+  margin-top: 15px;
+}
+.meter i {
+  display: block;
+  height: 4px;
+  background: #078b6a;
+  transform: translateY(4px);
+}
+.condition {
+  background: #dce6ea;
+  color: #334b61;
+  font-weight: 700;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 13px;
+  font-size: 14px;
+  border-radius: 6px;
+}
+.condition svg {
+  width: 17px;
+  height: 17px;
+}
+.labActions .cta {
+  margin-top: 0;
+  min-height: 46px;
+}
+@media (max-width: 1100px) {
+  .researchMap {
+    grid-template-columns: minmax(0, 1fr) 290px;
+  }
+  .blueprint {
+    padding: 20px;
+  }
+  .techNode {
+    padding: 7px;
+    min-height: 102px;
+  }
+  .tileText b {
+    font-size: 14px;
+  }
+  .tileText small {
+    font-size: 11px;
+  }
+  .traceLine {
+    flex-basis: 16px;
+  }
+}
+@media (max-width: 980px) {
+  .techNode {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+  }
+  .tileArt {
+    height: 48px;
+    max-width: 60px;
+    width: 50%;
+  }
+  .finalTech .techNode {
+    flex-direction: row;
+  }
+  .tileText small {
+    margin-top: 2px;
+  }
+}
+@media (max-width: 1040px) {
+  #hall b,
+  #hall i {
+    display: none;
+  }
+  #floorbar {
+    gap: 6px;
+  }
+  #floorbar button {
+    padding: 4px 6px;
+  }
+}
+@media (max-width: 870px), (max-aspect-ratio: 1.02) {
+  #discovery {
+    display: none;
+  }
+  #advanceBuild {
+    grid-column: 2;
+    grid-row: 1/4;
+  }
+  #advanceBuild button {
+    margin: 0;
+    font-size: 13px;
+  }
+}
+@media (max-width: 790px) {
+  #modal.labMap {
+    background: var(--cream);
+  }
+  .researchMap {
+    display: block;
+  }
+  .blueprint {
+    padding: 14px;
+  }
+  .labTitle h2 {
+    font-size: 27px;
+    margin-bottom: 0;
+  }
+  .labTitle .chips {
+    font-size: 15px;
+    padding: 5px 8px;
+  }
+  .labTitle .serial {
+    font-size: 11px;
+  }
+  .tileArt {
+    height: 38px;
+    width: 41px;
+  }
+  .techNode {
+    min-height: 73px;
+    padding: 4px 1px;
+    gap: 3px;
+  }
+  .tileText b {
+    font-size: 12px;
+  }
+  .tileText small {
+    display: none;
+  }
+  .lane h3 {
+    font-size: 10px;
+    margin: 11px 0 5px;
+  }
+  .finalTech {
+    margin-top: 12px;
+    gap: 10px;
+  }
+  .finalTech .techNode {
+    max-width: 42%;
+    min-height: 46px;
+  }
+  .finalTech .tileArt {
+    height: 33px;
+    width: 33px;
+  }
+  .finalTech > span {
+    font-size: 11px;
+    flex: 1;
+  }
+  .seal {
+    right: 4px;
+    top: 3px;
+  }
+  .seal svg {
+    width: 11px;
+    height: 11px;
+  }
+  .seal .chips {
+    font-size: 10px;
+    gap: 1px;
+  }
+  .legend {
+    font-size: 10px;
+    margin-top: 10px;
+  }
+  .schematic {
+    display: block;
+    padding: 12px 16px 18px;
+  }
+  .heroArt {
+    display: none;
+  }
+  .schematic h2 {
+    font-size: 25px;
+    margin: 4px 0;
+  }
+  .schematic p {
+    font-size: 13px;
+    line-height: 1.35;
+    margin-bottom: 8px;
+  }
+  .labActions {
+    padding-top: 8px;
+  }
+  .partSpec,
+  .leads {
+    font-size: 12px;
+  }
+  .leads {
+    margin-top: 8px;
+  }
+  .meter {
+    margin-top: 7px;
+  }
+}
+@media (max-width: 640px), (max-height: 620px) and (orientation: landscape) {
+  body:not(.hunting) #hall {
+    display: none;
+  }
+  #floorbar button {
+    font-size: 11px;
+  }
+  #floorbar #tech .chips {
+    font-size: 11px;
+    gap: 2px;
+  }
+  #floorbar #tech .chips svg {
+    height: 14px;
+    width: 14px;
+  }
+}
+@media (max-width: 415px) {
+  #floorbar .layer {
+    padding: 4px 6px;
+  }
+  #floorbar #more i {
+    display: none;
+  }
+  .prizeList button {
+    font-size: 12px;
+  }
+  .prizeList small {
+    font-size: 10px;
+  }
+  .orderWin {
+    padding: 15px;
+  }
+  .prize {
+    margin: 12px -15px 0;
+    padding: 12px;
+  }
+}
+@media (max-width: 366px) {
+  #floorbar #more b,
+  #floorbar #tech .chips svg {
+    display: none;
+  }
+  #floorbar {
+    gap: 3px;
+  }
+  #floorbar button {
+    padding: 4px;
+  }
+  .traceLine {
+    flex-basis: 11px;
+  }
+  .tileText b {
+    font-size: 11px;
+  }
+}
+.tag.producing {
+  background: #112f36;
+  color: var(--cargo, #78f6d6);
+  border-color: var(--cargo, #78f6d6);
+  font-size: clamp(9px, calc(var(--unit) * 0.085), 12px);
+}
+.bay .batch {
+  position: absolute;
+  z-index: 2;
+  left: 74%;
+  bottom: 40%;
+  border-radius: 4px;
+  padding: 3px 7px;
+  color: #0b2736;
+  background: var(--cargo);
+  box-shadow: 0 0 16px #05132270;
+  font-size: clamp(10px, calc(var(--unit) * 0.102), 14px);
+  font-weight: 700;
+  white-space: nowrap;
+  animation: liftBatch 0.77s ease-out forwards;
+}
+@keyframes liftBatch {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  25% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-34px);
+    opacity: 0;
+  }
+}
+@media (max-width: 620px) {
+  .tag.producing {
+    font-size: 8px;
+    padding: 2px 3px;
+  }
+  .bay .batch {
+    left: 10%;
+    padding: 1px 3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bay .batch {
+    display: none;
+  }
+}
+@media (max-width: 890px) and (min-width: 791px) {
+  .researchMap {
+    grid-template-columns: minmax(0, 1fr) 254px;
+  }
+  .schematic {
+    padding: 17px;
+  }
+}
+
+#shipMobile {
+  display: none;
+}
+@media (max-width: 870px), (max-aspect-ratio: 1.02) {
+  #shipMobile {
+    display: inline-flex;
+    min-height: 38px;
+    font-size: 12px;
+    border-radius: 6px;
+    background: #8ef2d6;
+    border: 1px solid #109674;
+    color: #0b4039;
+    flex: 1;
+    padding: 4px;
+  }
+  #shipMobile:not([hidden]) + #chart {
+    display: none;
+  }
+}
+@media (max-width: 790px) {
+  .labActions {
+    display: flex;
+    flex-direction: column;
+  }
+  .labActions button[data-action='ship'] {
+    order: -1;
+    min-height: 34px;
+    padding: 6px;
+    background: #a2f8d8;
+    color: #123f32;
+    border: 1px solid #449e85;
+    margin: 0 0 6px;
+  }
+  .labActions .stock {
+    margin-top: 8px;
+  }
+}
+
+.bay.stacked .tag {
+  bottom: 70%;
+  right: -20%;
+  font-size: clamp(8px, calc(var(--unit) * 0.088), 11px);
+  padding: 2px 4px;
+}
+.bay.narrow .tag {
+  font-size: 8px;
+  padding: 2px 3px;
+}
+.bay.narrow.stacked .tag {
+  bottom: 63%;
+  right: -9%;
+}
+@media (max-height: 600px) and (orientation: landscape) {
+  .bay.stacked .tag {
+    bottom: 64%;
+    right: -37%;
+    padding: 1px 2px;
+  }
+}

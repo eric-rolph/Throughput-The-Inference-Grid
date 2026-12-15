@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: "24"
       - name: Run network, factory and orbital simulation tests
-        run: node --test Tests/network.test.cjs Tests/incident.test.cjs Tests/factory.test.cjs Tests/challenge.test.cjs Tests/orbit.test.cjs
+        run: node --test Tests/network.test.cjs Tests/research.test.cjs Tests/research-journey.test.cjs Tests/automation.test.cjs Tests/pipeline.test.cjs Tests/incident.test.cjs Tests/factory.test.cjs Tests/challenge.test.cjs Tests/orbit.test.cjs
 
   sim-tests:
     # sim-tests.yml already runs this suite on pull requests.

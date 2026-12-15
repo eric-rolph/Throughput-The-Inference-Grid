@@ -7,6 +7,7 @@
 <title>Throughput · Data Center</title>
 <link rel="icon" href="network/props/switch.png">
 <link rel="stylesheet" href="network/ui.css">
+<link rel="stylesheet" href="network/research.css">
 </head>
 <body>
 <header>
@@ -32,6 +33,7 @@
     <div id="floorbar">
       <span id="hall"><i data-icon="hall"></i>Data hall <b id="bays"></b></span>
       <button data-action="expand" id="more"><i data-icon="plus"></i> Row D <b>250</b></button>
+      <button data-action="research" id="tech" title="Research tree · R"></button>
       <div class="spacer"></div>
       <button data-action="probe" class="layer" id="probe" title="Trace a request · T"><i data-icon="patch"></i>Trace</button>
       <button data-action="load" class="layer" title="Inspect queues · Q"><i data-icon="pulse"></i>Load</button>
@@ -55,11 +57,14 @@
       <div id="line"><b id="hold"></b><span id="duration"></span></div>
       <div class="track"><i id="streak"></i></div>
       <button class="cta" data-action="test" id="test" hidden></button>
+      <div id="advanceBuild" hidden></div>
       <button id="hintButton" data-action="plan"><i data-icon="hint"></i>Get a hint</button>
     </section>
+    <section id="discovery" aria-label="Research projects"></section>
     <section id="traffic">
       <div class="row"><h2>Live traffic</h2><span>req/s</span></div>
       <div id="rates"></div>
+      <button id="shipMobile" data-action="ship" hidden></button>
       <canvas id="chart" aria-label="Recent service throughput"></canvas>
       <button id="alerts" data-action="trace"></button>
     </section>
@@ -70,9 +75,13 @@
 <div id="hover" hidden></div>
 <dialog id="modal"></dialog>
 <script src="network/sim.js"></script>
+<script src="network/research.js"></script>
+<script src="network/pipeline.js"></script>
+<script src="network/automation.js"></script>
 <script src="network/incident.js"></script>
 <script src="network/sound.js"></script>
 <script src="network/hall.js"></script>
+<script src="network/research-ui.js"></script>
 <script src="network/game.js"></script>
 </body>
 </html>

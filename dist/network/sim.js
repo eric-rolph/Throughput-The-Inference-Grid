@@ -4,6 +4,11 @@
 const Network = (() => {
   const hz = 20,
     cols = 7;
+  const cjs = typeof module !== 'undefined' && module.exports;
+  const tech = () => (cjs ? require('./research.js') : Research);
+  const plant = () => (cjs ? require('./pipeline.js') : Pipeline);
+  const fabric = (n) => n.type === 'switch' || n.type === 'relay';
+  const mode = (n) => (n.mode === 'auto' ? n.clock : n.mode);
   const incident = (round) =>
     typeof module !== 'undefined' && module.exports
       ? require('./incident.js').incidentMission(round)
@@ -53,6 +58,50 @@ const Network = (() => {
       ports: 2,
       rate: 12,
       desc: 'Serves repeat web requests before they reach a web rack. New requests still need a web rack.',
+    },
+    capture: {
+      name: 'Recorder',
+      prefix: 'REC',
+      cost: 70,
+      watts: 1,
+      ports: 2,
+      rate: 4,
+      desc: 'Copies completed web requests into datasets. Patch to a switch.',
+    },
+    trainer: {
+      name: 'Trainer',
+      prefix: 'ML',
+      cost: 130,
+      watts: 2,
+      ports: 2,
+      rate: 4,
+      desc: 'Trains a model with 3 datasets and 4 AI results.',
+    },
+    registry: {
+      name: 'Registry',
+      prefix: 'REG',
+      cost: 100,
+      watts: 1,
+      ports: 2,
+      rate: 4,
+      desc: 'Bundles two trained models into one release for sale.',
+    },
+    relay: {
+      name: 'Optical spine',
+      prefix: 'SP',
+      cost: 240,
+      watts: 2,
+      ports: 10,
+      rate: 32,
+      desc: 'High-density switch. Connect up to ten devices at 32 req/s total.',
+    },
+    battery: {
+      name: 'Flywheel',
+      prefix: 'FW',
+      cost: 95,
+      watts: 0,
+      ports: 0,
+      desc: 'Stores surplus power. Supplies up to 8 kW during peaks.',
     },
     power: {
       name: 'UPS',
@@ -224,12 +273,19 @@ const Network = (() => {
   class Lab {
     constructor(save) {
       this.s = save?.version === 1 ? copy(save) : fresh();
+      tech().init(this);
       this.s.traces ??= [null, null];
       if (!Array.isArray(this.s.rotation)) this.s.rotation = [0, 0, 0];
       this.events = [];
       this.edits = [];
       this.pulses = [];
       this.refresh();
+    }
+    has(id) {
+      return !Number.isInteger(this.s.incident) && this.s.research.unlocked.includes(id);
+    }
+    makeLink(a, b) {
+      return fiber(a, b);
     }
     get m() {
       return Number.isInteger(this.s.incident) ? incident(this.s.incident) : mission(this.s.stage);
@@ -262,6 +318,9 @@ const Network = (() => {
       return this.nodes.reduce((a, n) => a + this.draw(n), 0);
     }
     get capacity() {
+      return this.supply + tech().backup(this);
+    }
+    get supply() {
       return 14 + this.nodes.filter((n) => n.type === 'power' && !n.off).reduce((a, n) => a + n.level * 16, 0);
     }
     get factor() {
@@ -277,13 +336,11 @@ const Network = (() => {
       return this.links.filter((l) => l.a === n.uid || l.b === n.uid);
     }
     ports(n) {
-      return (
-        kit[n.type].ports + (n.type === 'switch' ? 2 * (n.level - 1) : n.type === 'edge' ? n.level - 1 : 0)
-      );
+      return kit[n.type].ports + (fabric(n) ? 2 * (n.level - 1) : n.type === 'edge' ? n.level - 1 : 0);
     }
     draw(n) {
       if (n.off) return 0;
-      const multiplier = n.mode === 'boost' ? 1.65 : n.mode === 'eco' ? 0.62 : 1;
+      const multiplier = mode(n) === 'boost' ? 1.65 : mode(n) === 'eco' ? 0.62 : 1;
       return Math.ceil(kit[n.type].watts * (1 + 0.46 * (n.level - 1)) * multiplier);
     }
     cooled(n) {
@@ -300,7 +357,7 @@ const Network = (() => {
       const base = (kit[n.type].rate || 0) * [0, 1, 2, 3.5][n.level];
       return (
         base *
-        (n.mode === 'boost' ? 1.55 : n.mode === 'eco' ? 0.78 : 1) *
+        (mode(n) === 'boost' ? 1.55 : mode(n) === 'eco' ? 0.78 : 1) *
         (n.temp >= 83 ? 0.56 : 1) *
         this.powerFactor
       );
@@ -317,7 +374,7 @@ const Network = (() => {
       this.connected = new Set([1]);
       for (const u of this.connected) {
         const n = this.by(u);
-        if (!['edge', 'switch'].includes(n.type) || this.disabled(n)) continue;
+        if ((n.type !== 'edge' && !fabric(n)) || this.disabled(n)) continue;
         for (const [l, v] of this.neighbors.get(u))
           if (!this.disabled(v) && !this.disabled(l)) this.connected.add(v.uid);
       }
@@ -328,8 +385,8 @@ const Network = (() => {
     }
     saveEdit() {
       const { nodes, links, cash, rows, dispatch } = this.s;
-      const design = this.all.map(({ queue, tokens, load, used, temp, ...n }) => n);
-      this.edits.push({ design, cash, rows, dispatch });
+      const design = this.all.map(({ queue, tokens, load, used, temp, produced, clock, ...n }) => n);
+      this.edits.push({ design, cash: cash - this.s.research.income, rows, dispatch });
       if (this.edits.length > 50) this.edits.shift();
     }
     change(kind, msg) {
@@ -350,13 +407,14 @@ const Network = (() => {
       Object.assign(this.s, {
         nodes: parts.filter((n) => n.type !== 'fiber'),
         links: parts.filter((n) => n.type === 'fiber'),
-        cash: edit.cash,
+        cash: edit.cash + this.s.research.income,
         rows: edit.rows,
         dispatch: edit.dispatch,
       });
       return this.change('unlink', 'Change undone');
     }
     install(type, x, y) {
+      if (tech().hardware.includes(type) && !this.has(type)) return this.fail('Research this device first.');
       if (
         !kit[type] ||
         type === 'edge' ||
@@ -382,23 +440,37 @@ const Network = (() => {
         n.name + (kit[type].ports ? ' installed · Patch it to a switch' : ' online'),
       );
     }
+    get expansion() {
+      const rows = this.s.rows;
+      if (rows === 3) return { name: 'D', cost: 250 };
+      if (rows >= 6 || !tech().annex(this)) return null;
+      return { name: 'ABCDEF'[rows], cost: rows === 4 ? 500 : 750 };
+    }
     expand() {
-      if (this.s.rows >= 4) return this.fail('All bays are open.');
-      if (this.s.cash < 250) return this.fail('You need 250 credits to open row D.');
+      const offer = this.expansion;
+      if (!offer) return this.fail('No new rows available.');
+      if (this.s.cash < offer.cost)
+        return this.fail('You need ' + offer.cost + ' credits to open row ' + offer.name + '.');
       this.saveEdit();
-      this.s.rows = 4;
-      this.s.cash -= 250;
-      return this.change('install', 'Row D online · 7 new bays');
+      this.s.rows++;
+      this.s.cash -= offer.cost;
+      return this.change('install', 'Row ' + offer.name + ' online · 7 new bays');
     }
     patchError(a, b) {
       const u = this.by(a),
         v = this.by(b);
       if (!u || !v || a === b || !kit[u.type]?.ports || !kit[v.type]?.ports)
         return 'Choose two different network devices.';
-      if (![u, v].some((n) => n.type === 'switch')) return 'Use a switch between endpoints.';
+      if (![u, v].some(fabric)) return 'Use a switch between endpoints.';
       if (this.by(id(a, b))) return 'Already connected. Select the fiber to upgrade it.';
       for (const n of [u, v])
-        if (this.adjacent(n).length >= this.ports(n)) return n.name + ' has no free ports.';
+        if (this.adjacent(n).length >= this.ports(n))
+          return (
+            n.name +
+            (fabric(n) && n.level < 3
+              ? ' is full. Inspect and upgrade it for two ports.'
+              : ' has no free ports.')
+          );
       return '';
     }
     patch(a, b) {
@@ -451,9 +523,17 @@ const Network = (() => {
     set(uid, key, value) {
       const n = this.by(uid);
       if (!n || this.s.trial === uid) return false;
-      if (key === 'mode' && compute(n) && ['normal', 'boost', 'eco', 'drain'].includes(value)) {
+      if (
+        key === 'mode' &&
+        compute(n) &&
+        (['normal', 'boost', 'eco', 'drain'].includes(value) || (value === 'auto' && this.has('governor')))
+      ) {
         this.saveEdit();
         n.mode = value;
+        n.clock = 'normal';
+      } else if (key === 'inference' && n.type === 'cache' && this.has('cloud')) {
+        this.saveEdit();
+        n.inference = !!value;
       } else if (key === 'off' && n.type !== 'edge') {
         this.saveEdit();
         n.off = !!value;
@@ -470,7 +550,9 @@ const Network = (() => {
       const pool =
         t === 'link'
           ? this.adjacent(this.ingress)
-          : this.nodes.filter((n) => n.type === (t === 'rack' ? 'gpu' : 'switch'));
+          : this.nodes.filter((n) =>
+              t === 'rack' ? n.type === 'gpu' || (n.type === 'cache' && n.inference) : fabric(n),
+            );
       return pool
         .filter((n) => !n.off)
         .sort(
@@ -509,22 +591,22 @@ const Network = (() => {
         for (const [l, n] of this.neighbors.get(u)) {
           if (n.uid === 1 || this.disabled(n) || this.disabled(l) || n.mode === 'drain') continue;
           if (
-            n.type !== 'switch' &&
+            !fabric(n) &&
             n.type !== (kind ? 'gpu' : 'cpu') &&
-            !(n.type === 'cache' && repeat && !kind)
+            !(n.type === 'cache' && (kind ? n.inference : repeat))
           )
             continue;
           const cost = from.cost + wait(l) + wait(n);
           if ((best.get(n.uid)?.cost ?? Infinity) <= cost) continue;
           const entry = { cost, path: [...from.path, l.uid, n.uid], n };
           best.set(n.uid, entry);
-          if (n.type === 'switch') todo.add(n.uid);
+          if (fabric(n)) todo.add(n.uid);
           else if (!endpoints.includes(n.uid)) endpoints.push(n.uid);
         }
       }
       let choices = endpoints.map((k) => best.get(k));
       if (!choices.length) return null;
-      const hits = choices.filter((a) => a.n.type === 'cache' && a.cost < 1);
+      const hits = choices.filter((a) => !kind && a.n.type === 'cache' && a.cost < 1);
       if (hits.length) choices = hits;
       if (this.s.dispatch === 'least') choices.sort((a, b) => a.cost - b.cost);
       else choices.sort((a, b) => a.n.uid - b.n.uid);
@@ -532,10 +614,18 @@ const Network = (() => {
       return choices[this.s.dispatch === 'round' ? this.s.rotation[pool]++ % choices.length : 0].path;
     }
     finish(p, ok) {
+      if (p.production) return plant().finished(this, p, ok);
       const latency = (this.s.time - p.born + 1) * 50;
       const good = ok && latency <= 1000;
-      if (good) this.s.total++;
-      else this.s.drops++;
+      if (good) {
+        this.s.total++;
+        if (this.has('cloud') && p.k === 1 && this.by(p.path.at(-1))?.type === 'cache') {
+          const r = this.s.research;
+          if (++r.edgeJobs === 100)
+            this.events.push({ kind: 'upgrade', msg: '100 edge jobs · Rows E and F available' });
+        }
+        if (this.has('capture')) plant().service(this, p);
+      } else this.s.drops++;
       this.s.traces[p.k] = { ok, latency, good, path: p.path || [], waits: p.waits || [], tick: this.s.time };
       this.s.log.push({ t: this.s.time, k: p.k, good, latency: ok ? latency : 0, cached: good && p.cached });
       if (ok && this.s.time % 3 === 0) this.events.push({ kind: 'deliver', uid: p.path.at(-1) });
@@ -549,7 +639,7 @@ const Network = (() => {
         k,
         path: route,
         i: 0,
-        cached: route && this.by(route.at(-1))?.type === 'cache',
+        cached: !k && route && this.by(route.at(-1))?.type === 'cache',
       };
       if (!route) return this.finish(p, false);
       for (const u of route.slice(1)) this.reserved.set(u, (this.reserved.get(u) || 0) + 1);
@@ -595,7 +685,7 @@ const Network = (() => {
           : this.m[6] === 'cache'
             ? hitRate >= 6
             : this.m[6] === 'power'
-              ? s.rows === 4 && this.watts <= 29
+              ? s.rows >= 4 && this.watts <= 29
               : true;
       return {
         score,
@@ -619,6 +709,7 @@ const Network = (() => {
         if (s.history.length > 36) s.history.shift();
         s.best = Math.max(s.best, Math.round(a.rate[0] + a.rate[1]));
       }
+      if (s.ready) return;
       if (a.good && a.extra) s.hold += 0.25;
       else s.hold = 0;
       if (s.hold >= this.need) {
@@ -631,8 +722,16 @@ const Network = (() => {
           p95: a.p95,
           watts: this.watts,
         });
+        if (!Number.isInteger(s.incident)) s.research.chips += 2;
         this.events.push({ kind: 'win', msg: this.m[0] + ' complete' });
       }
+    }
+    stay() {
+      if (!this.s.ready || this.s.freeBuild || Number.isInteger(this.s.incident)) return false;
+      this.s.freeBuild = true;
+      this.s.trial = null;
+      this.edits = [];
+      return this.change('recover', 'Build mode · Start the next job when ready');
     }
     advance() {
       if (!this.s.ready) return false;
@@ -647,6 +746,7 @@ const Network = (() => {
       s.history = [];
       s.elapsed = 0;
       s.ready = false;
+      s.freeBuild = false;
       s.arrivals = [0, 0];
       this.edits = [];
       this.refresh();
@@ -655,7 +755,7 @@ const Network = (() => {
     }
     step() {
       const s = this.s;
-      if (s.ready) return;
+      if (s.ready && !s.freeBuild) return;
       s.time++;
       s.elapsed++;
       while (s.log.length && s.log[0].t <= s.time - hz * 5) s.log.shift();
@@ -702,24 +802,28 @@ const Network = (() => {
             const heat =
               (n.off ? 0 : n.load) *
               (s.stage < 3 ? 42 : 59) *
-              (n.mode === 'boost' ? 1.33 : n.mode === 'eco' ? 0.78 : 1);
+              (mode(n) === 'boost' ? 1.33 : mode(n) === 'eco' ? 0.78 : 1);
             const target = Math.max(27, ambient + heat - (n.cooled ? 38 : 0));
             n.temp = clamp(n.temp + (target - n.temp) * 0.42, 25, 104);
           }
         }
       }
+      if (this.has('capture')) plant().step(this);
+      if (!Number.isInteger(s.incident) && s.research.unlocked.length) tech().step(this);
       if (s.time % 5 === 0) this.progress();
     }
     diagnosis(n) {
       if (this.s.trial === n.uid) return ['Outage', 'This device is offline for the drill. Route around it.'];
       if (n.off) return ['Off', 'Enable this device to restore service.'];
+      if (n.type === 'battery') return tech().batteryStatus(this);
+      if (['capture', 'trainer', 'registry'].includes(n.type)) return plant().status(this, n);
       if (n.type === 'power') return ['Supplying', 'Adds ' + n.level * 16 + ' kW to the shared power feed.'];
       if (n.type === 'cool') return ['Cooling', 'Cools racks within ' + (n.level + 1) + ' bays.'];
       if (n.mode === 'drain') return ['Draining', 'New work is sent to other replicas.'];
       if (n.type !== 'fiber' && !this.connected.has(n.uid))
         return ['Unlinked', 'Patch this device to a live switch.'];
       if (n.temp >= 83) return ['Throttled', 'Heat cuts this rack’s speed. Add cooling within two bays.'];
-      if (this.factor < 1) return ['Low power', 'Install a UPS to bring the hall back to full speed.'];
+      if (this.factor < 1) return ['Low power', 'Switch a rack to Eco or install a UPS to restore full speed.'];
       if (n.queue.length >= 3 || (n.load >= 0.99 && n.queue.length))
         return [
           'Saturated',

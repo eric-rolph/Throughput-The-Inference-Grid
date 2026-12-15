@@ -3,6 +3,9 @@
   const $ = (id) => document.getElementById(id),
     { Lab, kit, compute, hz, id, price, clamp, missions, mission, reserve, medals } = Network;
   const paths = {
+    chip: 'M5 5h14v14H5z M9 9h6v6H9z M8 2v3m4-3v3m4-3v3M8 19v3m4-3v3m4-3v3M2 8h3m-3 4h3m-3 4h3M19 8h3m-3 4h3m-3 4h3',
+    lock: 'M5 10h14v11H5z M8 10V7a4 4 0 1 1 8 0v3M12 14v3',
+    cloud: 'M7 19h-1a5 5 0 0 1-1-10 7 7 0 0 1 13.6-1A5.6 5.6 0 0 1 18 19h-1M12 22V12m-4 4 4-4 4 4',
     coin: 'M12 2 21 7v10l-9 5-9-5V7z M15 9h-5l-2 3 2 3h5',
     power: 'M14 2 4 14h7l-1 8 10-12h-7z',
     timer: 'M21 14a9 9 0 1 1-18 0 9 9 0 1 1 18 0M10 2h4m-2 3V2m0 12 4-5m2-2 2-2',
@@ -136,6 +139,7 @@
         '</button>',
     )
     .join('');
+  const researchUI = ResearchUI(g, icon, action);
   const hall = new Hall(g);
   function toast(msg, bad = false) {
     clearTimeout(timer);
@@ -214,11 +218,20 @@
     const rect = stage.getBoundingClientRect(),
       q = { x: p.clientX - rect.x, y: p.clientY - rect.y };
     const [x, y] = (el?.dataset.cell || '').split(',').map(Number);
-    const uid = el?.dataset.uid ? +el.dataset.uid : (el?.dataset.wire ?? (kit[g.tool] ? null : hall.hit(q)));
+    const uid = el?.dataset.uid
+      ? +el.dataset.uid
+      : (el?.dataset.wire ?? (kit[g.tool] || g.tool === 'paste' ? null : hall.hit(q)));
     return { uid, x, y, q };
   }
   function use({ uid, x, y }) {
     const n = w.by(uid);
+    if (g.tool === 'paste' && Number.isInteger(y)) {
+      if (Automation.paste(w, x, y)) {
+        pick('inspect');
+        redraw();
+      } else events();
+      return;
+    }
     if (g.tool === 'remove') {
       if (n && w.remove(uid)) redraw();
       else events();
@@ -261,9 +274,19 @@
     }
     const wire = n.type === 'fiber',
       blocked = w.s.trial === n.uid;
-    const key = [n.uid, n.level, n.off, n.mode, w.s.dispatch, n.paid, blocked, w.s.cash, w.links.length].join(
-      '|',
-    );
+    const key = [
+      n.uid,
+      n.level,
+      n.off,
+      n.mode,
+      w.s.dispatch,
+      n.paid,
+      blocked,
+      w.s.cash,
+      w.links.length,
+      n.inference,
+      w.s.research.unlocked.length,
+    ].join('|');
     if (key !== detailKey) {
       detailKey = key;
       $('rail').scrollTop = 0;
@@ -323,12 +346,14 @@
                 ['eco', 'Eco'],
                 ['boost', 'Boost'],
                 ['drain', 'Drain'],
+                ...(w.has('governor') ? [['auto', 'Auto']] : []),
               ],
               n.mode,
               'mode',
             ) +
             '<p>' +
             {
+              auto: 'Clocks follow demand, temperature and power.',
               normal: 'Standard speed and power draw.',
               eco: 'Use less power at 78% speed.',
               boost: '55% faster with more heat and power draw.',
@@ -355,6 +380,10 @@
             }[w.s.dispatch] +
             '</p>'
           : '') +
+        (w.has('modules') && ['switch', 'relay'].includes(n.type) ? action('copy', 'Copy pod layout') : '') +
+        (w.has('cloud') && n.type === 'cache'
+          ? action('inference', n.inference ? 'Disable AI inference' : 'Deploy AI on this cache')
+          : '') +
         (links ? '<h3>Fiber ports</h3>' + links : '') +
         (!blocked
           ? '<div class="pair">' +
@@ -368,7 +397,17 @@
       el.scrollTop = 0;
     }
     const [state, reason] = w.diagnosis(n),
-      normal = ['Online', 'Cooling', 'Supplying'].includes(state);
+      normal = [
+        'Online',
+        'Cooling',
+        'Supplying',
+        'Charging',
+        'Charged',
+        'Standby',
+        'Recording',
+        'Training',
+        'Publishing',
+      ].includes(state);
     show(
       'diagnosis',
       '<p class="state ' +
@@ -378,8 +417,12 @@
         '</p><p>' +
         reason +
         '</p>' +
+        (['capture', 'trainer', 'registry'].includes(n.type) ? row('Batches made', n.produced || 0) : '') +
+        (n.mode === 'auto' ? row('Auto clock', n.clock || 'normal') : '') +
         (wire || kit[n.type].ports
-          ? row('Capacity', Number(w.rate(n).toFixed(1)) + ' req/s') +
+          ? (['capture', 'trainer', 'registry'].includes(n.type)
+              ? row('Cycle time', Pipeline.seconds(w, n) + ' s')
+              : row('Capacity', Number(w.rate(n).toFixed(1)) + ' req/s')) +
             row('Utilization', Math.round(n.load * 100) + '%') +
             row('Queue', n.queue.length)
           : '') +
@@ -396,8 +439,9 @@
   function bottlenecks() {
     const problems = [];
     const s = w.stats();
-    if (w.factor < 1) problems.push({ msg: 'Power shortfall', action: 'Add or upgrade a UPS.' });
-    const useful = (n) => n.type === 'cpu' || n.type === 'gpu' || n.type === 'cache';
+    if (w.factor < 1) problems.push({ msg: 'Power shortfall', action: 'Use Eco on a rack or install a UPS.' });
+    const useful = (n) =>
+      n.type === 'cpu' || n.type === 'gpu' || n.type === 'cache' || Research.hardware.includes(n.type);
     for (const n of w.all) {
       const [status, reason] = w.diagnosis(n);
       if (
@@ -415,7 +459,14 @@
     }
     if (!problems.length && !s.good && s.seconds > 1.4) {
       const k = Number(s.ok[1] < s.sent[1]);
-      if (!w.nodes.some((n) => n.type === (k ? 'gpu' : 'cpu') && w.connected.has(n.uid) && n.mode !== 'drain'))
+      if (
+        !w.nodes.some(
+          (n) =>
+            (n.type === (k ? 'gpu' : 'cpu') || (k && n.inference)) &&
+            w.connected.has(n.uid) &&
+            n.mode !== 'drain',
+        )
+      )
         problems.push({
           msg: (k ? 'AI' : 'Web') + ' route missing',
           action: 'Connect a live ' + (k ? 'GPU' : 'web rack') + ' to a switch.',
@@ -505,6 +556,29 @@
         action('probe', icon('close'), 'xtrace'),
     );
   }
+  function buildGoal(w) {
+    const r = w.s.research;
+    if (w.factor < 1) return 'Short ' + (w.watts - w.capacity) + ' kW. Switch the AI rack to Eco or add a UPS.';
+    const offline = w.nodes.find(
+      (n) => !n.off && Research.hardware.includes(n.type) && kit[n.type].ports && !w.connected.has(n.uid),
+    );
+    if (offline) {
+      if (offline.type === 'relay') return 'Patch ' + offline.name + ' to the gateway.';
+      const free = w.nodes.some(
+        (n) =>
+          ['switch', 'relay'].includes(n.type) && w.connected.has(n.uid) && w.adjacent(n).length < w.ports(n),
+      );
+      return free
+        ? 'Patch ' + offline.name + ' to a live switch.'
+        : 'Out of ports. Inspect your switch and upgrade it.';
+    }
+    if (w.has('registry') && !r.made.releases) return 'Publish a release. Ship it for 60 credits.';
+    if (w.has('cloud')) return researchUI.hint(w, 'cloud');
+    const next = researchUI.next(w);
+    if (Research.check(w, next).ready || !r.unlocked.length) return researchUI.hint(w, next);
+    if (r.releases) return 'Ship releases for credits or save two for Edge cloud.';
+    return researchUI.hint(w, next);
+  }
   function update() {
     const a = w.stats(),
       s = w.s,
@@ -533,8 +607,31 @@
           ? 'Work order ' + String(s.stage + 1).padStart(2, '0') + ' / 08'
           : 'Overtime · ' + (s.stage - 7),
     );
-    show('job', m[0]);
-    show('summary', m[4]);
+    const building = s.ready && s.freeBuild;
+    $('ticket').classList.toggle('building', !!building);
+    $('tech').hidden = $('discovery').hidden = hunting();
+    $('shipMobile').hidden = hunting() || !s.research.releases;
+    show('shipMobile', 'Ship +' + 60 * s.research.releases);
+    if (!hunting()) {
+      const next = researchUI.next(w),
+        ready = Research.check(w, next).ready;
+      $('tech').classList.toggle('researchReady', ready);
+      show('tech', 'Research ' + researchUI.chip(s.research.chips));
+      show('discovery', researchUI.strip(w));
+      if (building) {
+        show('jobNo', 'Order complete · Build mode');
+        const upcoming = mission(s.stage + 1);
+        show('advanceBuild', action('next', 'Start ' + upcoming[0] + ' · +' + fmt(upcoming[3]) + ' cr', 'cta'));
+      }
+    }
+    $('advanceBuild').hidden = !building;
+    show('job', building ? 'Free build' : m[0]);
+    if (!building) show('advanceBuild', '');
+    const goal = building ? buildGoal(w) : m[4];
+    const showDemand =
+      building && $('discovery').offsetWidth && goal === researchUI.hint(w, researchUI.next(w));
+    const nextJob = mission(s.stage + 1);
+    show('summary', showDemand ? 'Next load · ' + nextJob[1] + ' web/s + ' + nextJob[2] + ' AI/s' : goal);
     const extra = w.fault
       ? w.outage
         ? w.label(w.by(s.trial)) + ' offline'
@@ -544,7 +641,7 @@
         : m[6] === 'cache'
           ? a.hitRate.toFixed(1) + ' / 6 cache hits per sec'
           : m[6] === 'power'
-            ? s.rows === 4
+            ? s.rows >= 4
               ? 'Row D · ' + w.watts + ' / 29 kW'
               : 'Open row D · 29 kW limit'
             : '';
@@ -556,7 +653,7 @@
           ? '<div class="check over">Power exceeds supply by ' + (w.watts - w.capacity) + ' kW</div>'
           : ''),
     );
-    $('test').hidden = !w.fault;
+    $('test').hidden = !w.fault || !!building;
     $('test').disabled = !a.good && !w.outage;
     show(
       'test',
@@ -603,7 +700,10 @@
         icon('next'),
     );
     show('bays', w.nodes.length + ' / ' + s.rows * 7 + ' bays');
-    $('more').hidden = s.rows === 4 || hunting();
+    const expansion = w.expansion;
+    $('more').hidden = !expansion || hunting();
+    if (expansion)
+      show('more', '<i>' + icon('plus') + '</i> Row ' + expansion.name + ' <b>' + expansion.cost + '</b>');
     document.body.classList.toggle('hunting', hunting());
     const focus = w.by(g.origin),
       tool = g.tool;
@@ -614,17 +714,23 @@
         : focus
           ? '<strong>' + focus.name + '</strong> · Choose a second device'
           : tool === 'patch'
-            ? s.stage === 0
+            ? s.stage === 0 && !s.ready
               ? 'Patch <strong>SW-01</strong> to <strong>GPU-01</strong> with two clicks or a drag'
               : 'Select two devices to patch a fiber'
             : tool === 'remove'
               ? 'Select equipment or fiber to recycle'
               : tool === 'inspect'
                 ? 'Select a rack or fiber to inspect and upgrade'
-                : kit[tool].name + ' · Select an empty bay',
+                : tool === 'paste'
+                  ? 'Place ' +
+                    s.research.print.name +
+                    ' pod · ' +
+                    Automation.preview(w, 0, 0).cost +
+                    ' cr · Choose a switch bay'
+                  : kit[tool].name + ' · Select an empty bay',
     );
     $('lamp').classList.toggle('paused', !speed);
-    $('cancel').hidden = !focus && !kit[tool] && tool !== 'remove';
+    $('cancel').hidden = !focus && !kit[tool] && tool !== 'remove' && tool !== 'paste';
     for (const el of document.querySelectorAll('[data-speed]'))
       el.classList.toggle('on', +el.dataset.speed === speed);
     for (const el of document.querySelectorAll('.layer'))
@@ -642,7 +748,26 @@
     detail();
   }
 
+  let project = '';
+  function openResearch(id) {
+    if (hunting()) return;
+    project = id || researchUI.next(w);
+    page = 'research';
+    $('hover').hidden = true;
+    pop.className = 'labMap';
+    pop.innerHTML = researchUI.board(w, project);
+    if (!pop.open) pop.showModal();
+    pop.scrollTop = 0;
+    pointer = null;
+  }
+  function returnFloor() {
+    if (w.s.ready && !w.s.freeBuild) w.stay();
+    close();
+    pick('inspect');
+    redraw();
+  }
   function dialog(type) {
+    pop.className = type === 'win' && !hunting() ? 'orderWin' : '';
     const s = w.s,
       a = w.stats(),
       m = w.m,
@@ -762,6 +887,7 @@
       title = 'Running your hall';
       html =
         '<p>Patch your gateway to a switch, then the switch to both rack types. Watch the blue web and violet inference requests. Click a cable badge or use Inspect to see the queue and upgrade a bottleneck.</p>' +
+        '<h3>Research · R</h3><p>Every job pays two chips. Pick a project and build it. The first time you reach each branch milestone you earn a bonus chip. Keep building between orders to run your production lines. Ship releases for credits, or stockpile two to deploy AI on caches.</p>' +
         '<h3>Keep requests moving</h3><p>Each link and device has a capacity in requests per second. A queue adds latency. Only work completed within one second counts toward the target. Failed requests leave the five-second window as you recover.</p>' +
         '<h3>Trace a request</h3><p>Choose Trace and switch between Web and AI at the bottom of the floor. The path shows the most recent request and how long it spent at each hop. Select a hop to inspect it.</p><h3>Build for failure</h3><p>Patch racks to two switches for redundancy. The gateway selects a path and a replica automatically. Inspect it to change the load balancer. Drain a rack to move new traffic away before maintenance.</p>' +
         '<h3>Balance your budget</h3><p>Clearing work orders funds the next build. Recycle gear to recover its cost. An overloaded power feed slows the whole hall. Hot racks throttle at 83°C. Cooling and UPS units need no fiber.</p>' +
@@ -829,6 +955,7 @@
               row('Late or dropped', fmt(s.drops)) +
               row('Total time', time(s.time))
             : '') +
+          researchUI.prize(w) +
           '<h3>Next · ' +
           n[0] +
           '</h3><p>' +
@@ -859,7 +986,7 @@
     pop.close();
     page = '';
     lastTick = performance.now();
-    if (w.s.ready) dialog('win');
+    if (w.s.ready && !w.s.freeBuild) dialog('win');
   }
   function speedTo(v) {
     if (v === 0 && !speed) v = previous;
@@ -888,7 +1015,30 @@
   function act(k) {
     const n = w.by(g.selected);
     $('hover').hidden = true;
-    if (['plan', 'trace', 'menu', 'guide', 'restart', 'hunt'].includes(k)) dialog(k);
+    if (k === 'research') openResearch();
+    else if (k === 'stay' || k === 'returnFloor') returnFloor();
+    else if (k === 'autopatch') {
+      if (pop.open) returnFloor();
+      if (Automation.autoPatch(w)) {
+        pick('inspect');
+        redraw();
+      } else events();
+    } else if (k === 'copy' && n) {
+      if (Automation.copy(w, n.uid)) {
+        pick('paste');
+        redraw();
+      } else events();
+    } else if (k === 'paste' && w.s.research.print) {
+      if (pop.open) returnFloor();
+      pick('paste');
+    } else if (k === 'inference' && n) {
+      if (w.set(n.uid, 'inference', !n.inference)) redraw();
+    } else if (k === 'ship' || k === 'autosell') {
+      if (k === 'ship') Research.ship(w);
+      else if (w.has('cloud')) w.s.research.autosell = !w.s.research.autosell;
+      redraw();
+      if (page === 'research') openResearch(project);
+    } else if (['plan', 'trace', 'menu', 'guide', 'restart', 'hunt'].includes(k)) dialog(k);
     else if (k === 'close') close();
     else if (k === 'campaign') switchLab(new Lab(read('save')));
     else if (k === 'resumeHunt') switchLab(new Lab(read('hunt')));
@@ -956,6 +1106,25 @@
     if (d.speed !== undefined) return speedTo(+d.speed);
     if (d.round !== undefined) {
       switchLab(makeIncident(+d.round));
+      return;
+    }
+    if (d.tech) {
+      sound.play('select');
+      openResearch(d.tech);
+      return;
+    }
+    if (d.buy || d.place) {
+      const id = d.buy || d.place;
+      if (d.buy && !Research.buy(w, id)) return events();
+      if (!w.has(id)) return;
+      if (Research.hardware.includes(id)) {
+        returnFloor();
+        pick(id);
+        toast(kit[id].name + ' · Select an empty bay');
+      } else {
+        redraw();
+        openResearch(id);
+      }
       return;
     }
     if (d.tool) {
@@ -1100,13 +1269,13 @@
       pick(tray[(+k + 9) % 10]);
       return;
     }
-    const action = { t: 'probe', q: 'load', h: 'heat', p: 'power', m: 'sound', '?': 'guide' }[k];
+    const action = { r: 'research', t: 'probe', q: 'load', h: 'heat', p: 'power', m: 'sound', '?': 'guide' }[k];
     if (action) act(action);
   });
   function frame(now) {
     const dt = Math.min(0.2, Math.max(0, now - lastTick) / 1000);
     lastTick = now;
-    if (!document.hidden && !pop.open && speed && !w.s.ready) {
+    if (!document.hidden && !pop.open && speed && (!w.s.ready || w.s.freeBuild)) {
       acc += dt * speed * hz;
       while (acc >= 1) {
         w.step();
@@ -1133,6 +1302,6 @@
   });
   new ResizeObserver(() => hall.resize()).observe(stage);
   update();
-  if (w.s.ready) dialog('win');
+  if (w.s.ready && !w.s.freeBuild) dialog('win');
   requestAnimationFrame(frame);
 })();

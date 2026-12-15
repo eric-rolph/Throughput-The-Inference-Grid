@@ -1,7 +1,7 @@
 'use strict';
 const Hall = (() => {
   const { kit, cols, compute, clamp, hz } = Network;
-  const colors = ['#55d5ff', '#cb8bff'],
+  const colors = ['#55d5ff', '#cb8bff', '#ffca45', '#ff698c', '#55f6ad'],
     green = '#54f5bd',
     red = '#ff805d',
     gold = '#ffc157';
@@ -105,7 +105,7 @@ const Hall = (() => {
       return { x: this.px + this.cw * (n.x + 0.5), y: this.py + this.ch * (n.y + 0.5) };
     }
     name(n) {
-      return 'ABCD'[n.y] + (n.x + 1);
+      return 'ABCDEF'[n.y] + (n.x + 1);
     }
     resize() {
       const el = $('stage'),
@@ -324,6 +324,8 @@ const Hall = (() => {
           el.style.width = (n ? this.sz * 0.83 : this.cw * 0.9) + 'px';
           el.style.height = (n ? this.sz * 1.05 : this.ch * 0.91) + 'px';
           if (n) {
+            el.classList.toggle('stacked', !!w.at(i, j - 1) && this.ch - this.sz * 1.05 < 30);
+            el.classList.toggle('narrow', this.cw < 93);
             el.dataset.uid = n.uid;
             el.innerHTML =
               '<img draggable="false" alt="" src="' +
@@ -340,7 +342,7 @@ const Hall = (() => {
     update() {
       const g = this.g,
         w = this.w;
-      const starter = !w.s.stage && !w.connected.has(4) && w.by(2) && w.by(4);
+      const starter = !w.s.ready && !w.s.stage && !w.connected.has(4) && w.by(2) && w.by(4);
       for (const { n, el } of this.slots) {
         if (!n) continue;
         const tag = el.querySelector('.tag'),
@@ -359,7 +361,33 @@ const Hall = (() => {
           '--led',
           w.disabled(n) || state === 'Unlinked' ? red : n.queue.length >= 3 || n.temp >= 80 ? gold : green,
         );
-        el.style.setProperty('--progress', 100 * n.load + '%');
+        const crafting = ['capture', 'trainer', 'registry'].includes(n.type);
+        const ready = crafting && ['Recording', 'Training', 'Publishing'].includes(state);
+        const level =
+          n.type === 'battery'
+            ? w.s.research.energy /
+              Math.max(1, 80 * w.nodes.reduce((a, v) => a + (v.type === 'battery' && !v.off ? v.level : 0), 0))
+            : crafting
+              ? Pipeline.progress(w, n)
+              : n.load;
+        el.style.setProperty('--progress', 100 * level + '%');
+        tag.classList.toggle('producing', ready || (!n.off && n.type === 'battery'));
+        if (crafting) {
+          const cargo = {
+            capture: ['Data', colors[2]],
+            trainer: ['Model', colors[3]],
+            registry: ['Release', colors[4]],
+          }[n.type];
+          el.style.setProperty('--cargo', cargo[1]);
+          if (el.produced !== undefined && el.produced < n.produced && !g.reduced && !g.trace) {
+            const b = document.createElement('span');
+            b.className = 'batch';
+            b.textContent = n.type === 'registry' && w.s.research.autosell ? '+60 cr' : '+1 ' + cargo[0];
+            el.append(b);
+            b.onanimationend = () => b.remove();
+          }
+          el.produced = n.produced || 0;
+        }
         const metric =
           g.overlay === 'heat' && compute(n)
             ? Math.round(n.temp) + '°C'
@@ -368,8 +396,16 @@ const Hall = (() => {
               : g.overlay === 'power'
                 ? (n.type === 'power' ? '+' + 16 * n.level : w.draw(n)) + ' kW'
                 : '';
+        const compact = this.cw < 93 || el.classList.contains('stacked');
         tag.textContent =
           metric ||
+          (n.mode === 'auto' && state === 'Online'
+            ? compact
+              ? 'Auto'
+              : 'Auto · ' + (n.clock || 'normal')
+            : '') ||
+          (n.inference && state === 'Online' ? (compact ? 'AI' : 'Web + AI') : '') ||
+          (ready ? (compact ? '×' + (n.produced || 0) : state + ' · ' + (n.produced || 0)) : '') ||
           (!['Online', 'Cooling', 'Supplying', 'Saturated'].includes(state)
             ? state
             : n.queue.length > 2
@@ -404,6 +440,7 @@ const Hall = (() => {
         start = w.by(g.origin);
       c.drawImage(this.back, 0, 0, this.width, this.height);
       const slot = this.hover,
+        pod = g.tool === 'paste' && slot ? Automation.preview(w, slot.x, slot.y) : null,
         highlight =
           g.tool === 'cool' && slot ? slot : w.by(g.selected)?.type === 'cool' ? w.by(g.selected) : null;
       for (const { n, i: x, j: y } of this.slots) {
@@ -414,6 +451,19 @@ const Hall = (() => {
           highlight &&
           Math.max(Math.abs(x - highlight.x), Math.abs(y - highlight.y)) <= (highlight.level || 1) + 1;
         const hovering = !n && slot && slot.x === x && slot.y === y && kit[g.tool];
+        if (pod?.cells.some((part) => part.x === x && part.y === y)) {
+          rect(
+            c,
+            pt.x - a / 2,
+            pt.y - b / 2,
+            a,
+            b,
+            6,
+            pod.error ? '#fc634b30' : '#46ffbb30',
+            pod.error ? red : green,
+            2,
+          );
+        }
         if (near || hovering)
           rect(
             c,
@@ -459,12 +509,21 @@ const Hall = (() => {
         c.setLineDash([]);
         c.globalAlpha = 1;
       }
-      const ghost = start || (!g.trace && g.tool === 'patch' && !w.s.stage && !w.connected.has(4) && w.by(2));
+      const ghost =
+        start || (!g.trace && g.tool === 'patch' && !w.s.ready && !w.s.stage && !w.connected.has(4) && w.by(2));
       if (ghost) {
         let target = start && this.dragAt ? this.dragAt : null;
         if (!target && slot && slot !== ghost && start && slot.uid && !w.patchError(start.uid, slot.uid))
           target = this.pos(slot);
-        if (!target && !w.s.stage && !w.connected.has(4) && w.by(4) && w.by(2) && [2, 4].includes(ghost.uid))
+        if (
+          !target &&
+          !w.s.ready &&
+          !w.s.stage &&
+          !w.connected.has(4) &&
+          w.by(4) &&
+          w.by(2) &&
+          [2, 4].includes(ghost.uid)
+        )
           target = this.pos(w.by(ghost.uid === 2 ? 4 : 2));
         if (target) {
           const p = this.pos(ghost),

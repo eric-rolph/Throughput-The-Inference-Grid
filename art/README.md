@@ -21,3 +21,5 @@ The built-in OpenAI image generation tool created the static background in `dist
 ## Data Center
 
 `datacenter.py` builds the gateway, switch, CPU and GPU racks, cache, UPS and cooling unit from Blender geometry with the shared materials and rig in `hardware.py`. The seven transparent Cycles renders are in `dist/network/props/`. The equipment gallery and individual camera scenes can be saved with the generator's `--blend` option. `hall.js` draws the raised floor, cable paths and packet animation in the browser. This edition uses the same licensed Barlow Condensed and Space Grotesk fonts as Orbital Factory.
+
+The research tree adds five Blender models from `innovation.py`. The recorder, trainer, registry, optical spine and flywheel use the same camera and lighting as the starter equipment. The generator writes transparent sprites to `dist/network/props/`. Its optional Blender project contains the five scenes and a gallery.

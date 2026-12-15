@@ -15,6 +15,20 @@ Each service must complete its own share of requests within one second. The five
 
 In **Fault hunt**, take over a broken hall with a zero purchasing budget. Three incidents track personal bests in simulation time. Menus and pause stop the clock. On phones, start from Options.
 
+## Research and production
+
+Every completed work order pays two research chips. Select a first project on the results screen or press **R** in the hall. The tree shows the prerequisite for each invention. Reaching a branch milestone for the first time earns a bonus chip. **Keep building** lets the hall run at its current load while you experiment. When you are ready, take the next job for a new budget and a harder target. Existing campaign saves receive chips for completed work orders.
+
+| Start with | Then build | What changes |
+| --- | --- | --- |
+| Recorder | Trainer → Registry | Turn service traffic into datasets, models and releases. Ship releases for 60 credits each or keep two for Edge cloud. |
+| Optical spine | Auto patch → Modules | Add ten ports, automatically wire available paths and duplicate switch layouts with their racks, modes and fiber upgrades. |
+| Flywheel | Governor → Heat recovery | Store surplus energy, tune rack speed automatically and recover power from cooled racks under load. |
+
+**First production line.** Connect a recorder to the same switch network as a live web rack. Four successful requests make a dataset. Record four datasets to unlock the trainer. For each model, the trainer uses three datasets and four recent inference results, keeping a dataset in reserve. Two models unlock the registry, which packages pairs of models into releases. The colored batches use real capacity on shared links. Production stops when the hall overloads its power feed.
+
+**Edge cloud.** Finish all three branches and spend three chips and two releases. Inspect a cache to deploy AI inference alongside web hits. You can then automate release sales and redesign your failover paths around the new processors. Complete 100 AI requests on caches to make rows E and F available for purchase. All six rows together give you 42 bays.
+
 ## Engineering model
 
 - The simulator runs at 20 ticks per second. A request queues at the gateway, each fiber link, each switch and the destination. The route planner estimates delay from the work already queued and the requests still in transit. An outage can drop requests on that path. New requests find surviving paths.
@@ -27,6 +41,7 @@ In **Fault hunt**, take over a broken hall with a zero purchasing budget. Three 
 | 1–9 | Patch, inspect, install hardware or recycle |
 | Right click, Esc | Inspect equipment, cancel the current tool or open Options |
 | 0 or Ctrl Z | Undo the last edit within a work order |
+| R | Open the research tree, place unlocked equipment or ship releases |
 | T, Q, H, P | Trace a request, show queues, heat or power |
 | Space, M, ? | Pause, mute or open the guide |
 
@@ -66,7 +81,7 @@ node tools/pack.mjs --orbital Throughput-Orbital.html
 ## Verify
 
 ```sh
-node --test Tests/network.test.cjs Tests/incident.test.cjs Tests/factory.test.cjs Tests/challenge.test.cjs Tests/orbit.test.cjs
+node --test Tests/network.test.cjs Tests/research.test.cjs Tests/research-journey.test.cjs Tests/automation.test.cjs Tests/pipeline.test.cjs Tests/incident.test.cjs Tests/factory.test.cjs Tests/challenge.test.cjs Tests/orbit.test.cjs
 dotnet test Tests/SimTests/Throughput.SimTests.csproj --configuration Release
 ```
 
@@ -74,6 +89,7 @@ Browser checks require Python Playwright and Google Chrome. They use fresh conte
 
 ```sh
 python Tests/network_ui.py
+python Tests/research_ui.py
 python Tests/incident_ui.py
 python Tests/factory_ui.py
 python Tests/challenge_ui.py
@@ -87,6 +103,7 @@ Use a new background Blender 5.3 process. The factory kit contains a gallery and
 
 ```sh
 blender --background --factory-startup --python-exit-code 1 --python art/datacenter.py -- --blend Datacenter.blend
+blender --background --factory-startup --python-exit-code 1 --python art/innovation.py -- --blend Innovation.blend
 blender --background --factory-startup --python-exit-code 1 --python art/works.py -- --blend Works.blend
 blender --background --factory-startup --python-exit-code 1 --python art/hardware.py -- --blend hardware.blend
 blender --background --factory-startup --python-exit-code 1 --python art/shuttle.py
