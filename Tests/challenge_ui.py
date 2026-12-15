@@ -9,7 +9,7 @@ import sys
 
 from playwright.sync_api import expect, sync_playwright
 
-from factory_ui import DEFAULT_GAME, cell
+from factory_ui import DEFAULT_GAME, cell, open_factory
 
 
 def play(browser, url, shots):
@@ -36,8 +36,7 @@ def play(browser, url, shots):
         dialog.locator('[data-act="switch"]').click()
         expect(dialog).to_be_hidden()
 
-    page.goto(url)
-    page.evaluate('document.fonts.ready')
+    open_factory(page, url)
     expect(heading).to_have_text('First shipment')
     # Make a durable edit without starting shipments in the other save.
     page.locator('[data-tool="cool"]').click()

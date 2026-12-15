@@ -881,6 +881,8 @@
     );
   }
   function options() {
+    let network = location.protocol === 'file:' ? 'index.html' : './';
+    if (globalThis.factoryArt) network = globalThis.throughputBundle ? '#network' : null;
     return (
       '<p>' +
       (storage
@@ -912,6 +914,7 @@
       '</div><div class="row">' +
       button('challenge', world.s.challenge ? 'Main factory' : 'Troubleshoot') +
       '</div>' +
+      (network ? '<a href="' + network + '">Play Network</a>' : '') +
       (globalThis.factoryArt || location.protocol === 'file:'
         ? ''
         : '<div class="row"><a href="orbital/">Orbital shifts</a><a href="classic/">Unity Classic</a></div>')

@@ -2,72 +2,77 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a101c">
-<title>Throughput · Orbital Factory</title>
-<link rel="icon" href="works/props/source.png">
-<link rel="stylesheet" href="works/ui.css">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#16212b">
+<title>Throughput · Data Center</title>
+<link rel="icon" href="network/props/switch.png">
+<link rel="stylesheet" href="network/ui.css">
 </head>
 <body>
-<canvas id="world" tabindex="0" aria-label="Factory floor. Drag belts between machines. Use the arrows and Enter for keyboard placement."></canvas>
-<header id="head">
-  <div id="brand"><svg viewBox="0 0 48 44" fill="currentColor" aria-hidden="true"><path d="M2 5H30L45 22 30 39H2L9 31H26L34 22 26 13H9Z"/><path d="M1 17H23L27.5 22 23 27H1L5.5 22Z"/></svg><span>Throughput</span></div>
-  <div id="readings">
-    <button id="wallet" data-act="orders" data-hint="Credits from your export docks. Open orders for bonuses."><i data-i="coin"></i><span id="cash"></span></button>
-    <button id="elec" data-act="power" data-hint="Power demand and supply. Click to see the power draw of each machine."><i data-i="bolt"></i><span id="power"></span><div id="meter"><span></span></div></button>
-    <button id="rate" data-act="stats" data-hint="Exports per minute, based on the last 20 seconds. Click for a breakdown."><i data-i="crate"></i><span id="rpm"></span></button>
+<header>
+  <div class="logo"><svg viewBox="0 0 48 44" aria-hidden="true" fill="currentColor"><path d="M2 3h29l16 19-16 19H2l8-10h16l8-9-8-9H10z"/><path d="M1 17h21l5 5-5 5H1l4-5z"/></svg>Throughput</div>
+  <div id="metrics">
+    <button data-action="plan" title="Available build budget"><i data-icon="coin"></i><span><small>Budget</small><b id="credits"></b></span></button>
+    <button data-action="power" title="Power draw / UPS supply"><i data-icon="power"></i><span><small>Power</small><b id="watts"></b></span></button>
+    <button data-action="trace" title="95th percentile response time"><i data-icon="timer"></i><span><small>P95 latency</small><b id="latency"></b></span></button>
+    <button data-action="trace" title="Requests completed in one second"><i data-icon="pulse"></i><span><small>On time</small><b id="sla"></b></span></button>
   </div>
-  <div id="speed" aria-label="Simulation speed">
-    <button data-speed="0" data-i="pause" aria-label="Pause" data-hint="Pause or resume · Space"></button>
+  <div class="time">
+    <button data-speed="0" aria-label="Pause or resume" title="Pause · Space" data-icon="pause"></button>
     <button data-speed="1">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button>
   </div>
-  <div id="system">
-    <button data-act="sound" id="sound" aria-label="Sound" data-hint="Sound · M"></button>
-    <button data-act="help" data-i="help" aria-label="Factory guide" data-hint="Factory guide · ?"></button>
-    <button data-act="menu" data-i="menu" aria-label="Options and saves" data-hint="Options · Esc"></button>
+  <div class="aux">
+    <button data-action="sound" id="sound" title="Audio · M" aria-label="Sound"></button>
+    <button data-icon="help" data-action="guide" title="Guide · ?" aria-label="Guide"></button>
+    <button data-icon="menu" data-action="menu" title="Options and game modes" aria-label="Options"></button>
   </div>
 </header>
-<aside id="goals">
-  <button id="mission" class="surface" data-act="goals"></button>
-  <nav id="nav">
-    <button data-act="tech" aria-label="Research"><i data-i="tech"></i><span>Research</span><b id="chips"></b></button>
-    <button data-act="orders" aria-label="Orders"><i data-i="order"></i><span>Orders</span><b id="timer"></b></button>
-    <button data-act="map" aria-label="Sectors"><i data-i="map"></i><span>Sectors</span><b id="count"></b></button>
-    <button data-act="challenge" id="scenario"><i data-i="flow"></i><span id="scenarioLabel">Troubleshoot</span></button>
-  </nav>
-  <button id="contract" data-act="orders" class="surface" hidden></button>
-  <button id="paste" data-act="paste" class="surface" hidden><i data-i="copy"></i> Paste line <kbd>V</kbd></button>
-</aside>
-<div id="views">
-  <div class="stack">
-    <button data-act="flow" data-i="flow" data-hint="Find bottlenecks · F" aria-label="Find bottlenecks"></button>
-    <button data-act="power" data-i="bolt" data-hint="Power usage · P" aria-label="Power usage"></button>
-  </div>
-  <div class="stack">
-    <button data-act="plus" data-i="plus" data-hint="Zoom in" aria-label="Zoom in"></button>
-    <button data-act="center" data-i="center" data-hint="Fit sector · Home" aria-label="Fit sector"></button>
-    <button data-act="minus" data-i="minus" data-hint="Zoom out" aria-label="Zoom out"></button>
-  </div>
-</div>
-<div id="sceneButtons"></div>
-<button id="readout" data-act="stats" aria-label="Production report"></button>
-<aside id="detail" hidden class="surface"></aside>
-<div id="context"></div>
-<div id="tools">
-  <div id="build" class="surface"></div>
-  <div id="edits" class="surface">
-    <button data-act="rotate" data-hint="Rotate · R" aria-label="Rotate"><i data-i="rotate"></i><span id="arrow"></span></button>
-    <button data-tool="copy" data-i="copy" aria-label="Copy a production line" data-hint="Copy a line · C"></button>
-    <button data-act="undo" data-i="undo" data-hint="Undo last edit · Ctrl Z" aria-label="Undo"></button>
-    <button data-tool="delete" data-i="delete" data-hint="Drag to dismantle · X · Full refund" aria-label="Dismantle"></button>
-  </div>
-</div>
-<div id="tip" hidden></div><div id="notice" role="status"></div>
-<dialog id="pop"></dialog>
-<script src="works/factory.js"></script>
-<script src="works/challenge.js"></script>
-<script src="works/deck.js"></script>
-<script src="works/sound.js"></script>
-<script src="works/play.js"></script>
+<main>
+  <section id="room">
+    <div id="floorbar">
+      <span id="hall"><i data-icon="hall"></i>Data hall <b id="bays"></b></span>
+      <button data-action="expand" id="more"><i data-icon="plus"></i> Row D <b>250</b></button>
+      <div class="spacer"></div>
+      <button data-action="probe" class="layer" id="probe" title="Trace a request · T"><i data-icon="patch"></i>Trace</button>
+      <button data-action="load" class="layer" title="Inspect queues · Q"><i data-icon="pulse"></i>Load</button>
+      <button data-action="heat" class="layer" title="Thermal overlay · H"><i data-icon="heat"></i>Heat</button>
+    </div>
+    <div id="stage">
+      <canvas id="plant" aria-label="Data hall with patchable fiber links"></canvas>
+      <div id="floor"></div>
+      <div id="wireStats"></div>
+      <div id="toast" role="status"></div>
+    </div>
+    <div id="status"><div id="pathView" hidden></div><span id="lamp"></span><span id="actionTip"></span><button id="cancel" data-action="cancel">Cancel</button><button data-action="guide" class="keys">Controls <kbd>?</kbd></button></div>
+  </section>
+  <section id="bench" aria-label="Tools"></section>
+  <aside id="rail">
+    <section id="ticket">
+      <div class="eyeline"><span id="jobNo"></span><button data-action="plan" aria-label="Mission details" data-icon="next"></button></div>
+      <h1 id="job"></h1>
+      <p id="summary"></p>
+      <div id="criteria"></div>
+      <div id="line"><b id="hold"></b><span id="duration"></span></div>
+      <div class="track"><i id="streak"></i></div>
+      <button class="cta" data-action="test" id="test" hidden></button>
+      <button id="hintButton" data-action="plan"><i data-icon="hint"></i>Get a hint</button>
+    </section>
+    <section id="traffic">
+      <div class="row"><h2>Live traffic</h2><span>req/s</span></div>
+      <div id="rates"></div>
+      <canvas id="chart" aria-label="Recent service throughput"></canvas>
+      <button id="alerts" data-action="trace"></button>
+    </section>
+    <button id="hunt" data-action="hunt"></button>
+    <section id="inspect" hidden></section>
+  </aside>
+</main>
+<div id="hover" hidden></div>
+<dialog id="modal"></dialog>
+<script src="network/sim.js"></script>
+<script src="network/incident.js"></script>
+<script src="network/sound.js"></script>
+<script src="network/hall.js"></script>
+<script src="network/game.js"></script>
 </body>
 </html>

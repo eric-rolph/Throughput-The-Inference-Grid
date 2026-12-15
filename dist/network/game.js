@@ -1,0 +1,1138 @@
+'use strict';
+(() => {
+  const $ = (id) => document.getElementById(id),
+    { Lab, kit, compute, hz, id, price, clamp, missions, mission, reserve, medals } = Network;
+  const paths = {
+    coin: 'M12 2 21 7v10l-9 5-9-5V7z M15 9h-5l-2 3 2 3h5',
+    power: 'M14 2 4 14h7l-1 8 10-12h-7z',
+    timer: 'M21 14a9 9 0 1 1-18 0 9 9 0 1 1 18 0M10 2h4m-2 3V2m0 12 4-5m2-2 2-2',
+    pulse: 'M2 12h5l4-9 4 17 3-8h4',
+    heat: 'M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0M12 9v8',
+    menu: 'M3 6h18M3 12h18M3 18h18',
+    pause: 'M8 5v14M16 5v14',
+    plus: 'M4 12h16M12 4v16',
+    hall: 'M2 5h20v14H2zM6 9h3v6H6zM15 9h3v6h-3z',
+    help: 'M22 12a10 10 0 11-20 0 10 10 0 1120 0 M9 9a3 3 0 116 0c0 3-3 2-3 5 M12 17v.1',
+    hint: 'M9 21h6M9 17c0-3-4-3-4-8a7 7 0 1114 0c0 5-4 5-4 8zM12 17v-6m-2-2 2 2 2-2',
+    close: 'M5 5l14 14M19 5 5 19',
+    next: 'M9 5l7 7-7 7',
+    sound: 'M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 4q8 8 0 16',
+    mute: 'M3 9h4l5-5v16l-5-5H3z M16 9l6 6m0-6-6 6',
+    patch: 'M7 3h6v6H7zM10 9v7a4 4 0 0 0 8 0v-3M8 1v2m4-2v2m4 4h4v6h-4zm1-2v2m2-2v2M3 6v6m0 3v1',
+    inspect: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6M7 10h6m-3-3v6',
+    remove: 'M4 7h16M10 4h4M6 7l1 14h10l1-14M10 10v7m4-7v7',
+    undo: 'M4 9h10a6 6 0 0 1 0 12h-3M9 4 4 9l5 5',
+    check: 'M4 12l5 5L20 6',
+    warn: 'M12 2 1 21h22zM12 9v5m0 3v.1',
+  };
+  const icon = (name) =>
+    '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="' +
+    (name === 'pause' ? 4 : 2) +
+    '" stroke-linejoin="round" stroke-linecap="round"><path d="' +
+    paths[name] +
+    '"/></svg>';
+  const show = (key, v) => {
+    const el = $(key);
+    if (el && el.contentCache !== v) {
+      el.innerHTML = v;
+      el.contentCache = v;
+    }
+  };
+  const storeKey = 'throughput.network.';
+  let storage = true;
+  const read = (k, alt) => {
+    try {
+      return JSON.parse(localStorage.getItem(storeKey + k)) ?? alt;
+    } catch {
+      return alt;
+    }
+  };
+  const write = (k, v) => {
+    try {
+      localStorage.setItem(storeKey + k, JSON.stringify(v));
+    } catch {
+      storage = false;
+    }
+  };
+  let w;
+  try {
+    w = new Lab(read(read('slot') === 'hunt' ? 'hunt' : 'save'));
+  } catch {
+    w = new Lab();
+  }
+  const prefs = read('options', {
+    muted: false,
+    music: 0.45,
+    effects: 0.68,
+    reduced: matchMedia('(prefers-reduced-motion:reduce)').matches,
+  });
+  const g = {
+    lab: w,
+    tool: w.s.stage ? 'inspect' : 'patch',
+    origin: null,
+    selected: null,
+    overlay: '',
+    reduced: prefs.reduced,
+    src: (t) => globalThis.networkArt?.[t] || 'network/props/' + t + '.png',
+  };
+  const sound = new NetworkAudio();
+  const tray = ['patch', 'inspect', 'switch', 'cpu', 'gpu', 'cache', 'power', 'cool', 'remove', 'undo'];
+  const toolName = (t) =>
+    kit[t]?.name || { patch: 'Patch', inspect: 'Inspect', remove: 'Recycle', undo: 'Undo' }[t];
+  const fmt = (n) => Math.round(n).toLocaleString('en-US');
+  const time = (t) => Math.floor(t / hz / 60) + ':' + String(Math.floor(t / hz) % 60).padStart(2, '0');
+  const awards = () => w.s.wins.filter((v) => v.stage < 8).reduce((n, v) => n + medals(v), 0);
+  const action = (k, txt, cls = 'flat') =>
+    '<button class="' + cls + '" data-action="' + k + '">' + txt + '</button>';
+  const row = (key, value) => '<div class="row data"><span>' + key + '</span><b>' + value + '</b></div>';
+  const stat = (label, on) =>
+    '<div class="check ' + (on ? 'ok' : '') + '">' + (on ? icon('check') : '<i></i>') + label + '</div>';
+  const hunting = () => Number.isInteger(w.s.incident);
+  const elapsed = () => Math.max(0, w.s.time - (w.s.incidentStart || 0));
+  const save = () => {
+    const slot = hunting() ? 'hunt' : 'save';
+    write(slot, w.s);
+    write('slot', slot);
+  };
+  const bestTimes = read('personalBests', [null, null, null]);
+  const pop = $('modal'),
+    stage = $('stage');
+  let speed = 1,
+    previous = 1,
+    pointer = null,
+    detailKey = '',
+    timer,
+    page = '',
+    lastTick = performance.now(),
+    acc = 0,
+    prevUi = 0,
+    lastSave = 0;
+  function mix() {
+    sound.setMix(prefs.muted ? 0 : prefs.music, prefs.muted ? 0 : prefs.effects);
+    show('sound', icon(prefs.muted ? 'mute' : 'sound'));
+    g.reduced = prefs.reduced;
+    document.body.classList.toggle('reduced', prefs.reduced);
+    write('options', prefs);
+  }
+  mix();
+  for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(el.dataset.icon);
+  $('bench').innerHTML = tray
+    .map(
+      (t, i) =>
+        '<button data-tool="' +
+        t +
+        '" class="' +
+        (kit[t] ? 'gear' : 'utility') +
+        '" aria-label="' +
+        toolName(t) +
+        '"><kbd>' +
+        ((i + 1) % 10) +
+        '</kbd>' +
+        (kit[t] ? '<img draggable="false" src="' + g.src(t) + '" alt="">' : icon(t)) +
+        '<strong>' +
+        toolName(t) +
+        '</strong>' +
+        (kit[t] ? '<small>' + icon('coin') + kit[t].cost + '</small>' : '') +
+        '</button>',
+    )
+    .join('');
+  const hall = new Hall(g);
+  function toast(msg, bad = false) {
+    clearTimeout(timer);
+    $('toast').textContent = msg;
+    $('toast').className = 'visible' + (bad ? ' bad' : '');
+    timer = setTimeout(() => ($('toast').className = ''), bad ? 3100 : 1800);
+  }
+  function events() {
+    for (const e of w.events) {
+      if (e.kind === 'deliver') {
+        const n = w.by(e.uid);
+        if (n) sound.play('deliver', (n.x - 3) / 4);
+      } else {
+        sound.play(e.kind);
+        if (e.kind === 'win') {
+          if (hunting()) {
+            const ix = w.s.incident;
+            bestTimes[ix] = Math.min(bestTimes[ix] || Infinity, elapsed());
+            write('personalBests', bestTimes);
+          }
+          save();
+          dialog('win');
+        } else if (e.msg) toast(e.msg, e.kind === 'fail' || e.kind === 'warning');
+      }
+    }
+    w.events.length = 0;
+  }
+  function pick(tool) {
+    if (hunting() && kit[tool]) return toast('Fault hunt uses installed hardware only.');
+    if (tool === 'undo') {
+      if (w.undo()) {
+        g.origin = g.selected = null;
+        redraw();
+      } else events();
+      return;
+    }
+    g.tool = tool;
+    g.origin = null;
+    g.selected = null;
+    pointer = null;
+    hall.dragAt = null;
+    $('hover').hidden = true;
+    hall.hover = null;
+    update();
+  }
+  function inspect(uid) {
+    g.selected = uid;
+    g.origin = null;
+    g.tool = 'inspect';
+    detailKey = '';
+    sound.play('select');
+    update();
+  }
+  function redraw() {
+    events();
+    hall.hover = null;
+    hall.dragAt = null;
+    if (w.s.rows !== hall.slots.length / 7) hall.resize();
+    else hall.layout();
+    update();
+    save();
+  }
+  function patch(u, v) {
+    if (w.by(id(u, v))) {
+      inspect(id(u, v));
+      return;
+    }
+    if (w.patch(u, v)) {
+      g.origin = null;
+      if (w.s.stage === 0) g.tool = 'inspect';
+      redraw();
+    } else events();
+  }
+  function hit(p) {
+    const el = document.elementFromPoint(p.clientX, p.clientY)?.closest('[data-cell],[data-wire]');
+    const rect = stage.getBoundingClientRect(),
+      q = { x: p.clientX - rect.x, y: p.clientY - rect.y };
+    const [x, y] = (el?.dataset.cell || '').split(',').map(Number);
+    const uid = el?.dataset.uid ? +el.dataset.uid : (el?.dataset.wire ?? (kit[g.tool] ? null : hall.hit(q)));
+    return { uid, x, y, q };
+  }
+  function use({ uid, x, y }) {
+    const n = w.by(uid);
+    if (g.tool === 'remove') {
+      if (n && w.remove(uid)) redraw();
+      else events();
+      return;
+    }
+    if (g.tool === 'patch' && n && kit[n.type]?.ports) {
+      if (g.origin === uid) {
+        inspect(uid);
+        return;
+      }
+      if (g.origin) patch(g.origin, uid);
+      else {
+        g.origin = uid;
+        sound.play('select');
+        update();
+      }
+    } else if (n) inspect(uid);
+    else if (kit[g.tool] && Number.isInteger(y)) {
+      if (w.install(g.tool, x, y)) {
+        const newNode = w.at(x, y);
+        if (kit[newNode.type].ports) {
+          g.origin = newNode.uid;
+          g.tool = 'patch';
+        } else g.tool = 'inspect';
+        redraw();
+      } else events();
+    } else {
+      g.origin = null;
+      g.selected = null;
+      update();
+    }
+  }
+  function detail() {
+    const n = w.by(g.selected),
+      el = $('inspect');
+    el.hidden = !n;
+    if (!n) {
+      detailKey = '';
+      return;
+    }
+    const wire = n.type === 'fiber',
+      blocked = w.s.trial === n.uid;
+    const key = [n.uid, n.level, n.off, n.mode, w.s.dispatch, n.paid, blocked, w.s.cash, w.links.length].join(
+      '|',
+    );
+    if (key !== detailKey) {
+      detailKey = key;
+      $('rail').scrollTop = 0;
+      const buttons = (items, active, k) =>
+        '<div class="modes">' +
+        items
+          .map(
+            ([value, name]) =>
+              '<button data-' +
+              k +
+              '="' +
+              value +
+              '" class="' +
+              (active === value ? 'on' : '') +
+              '">' +
+              name +
+              '</button>',
+          )
+          .join('') +
+        '</div>';
+      const links = wire
+        ? ''
+        : w
+            .adjacent(n)
+            .map(
+              (l) =>
+                '<button class="port" data-focus="' +
+                l.uid +
+                '">' +
+                icon('patch') +
+                w.by(l.a === n.uid ? l.b : l.a).name +
+                '<b>' +
+                w.rate(l) +
+                '/s</b>' +
+                icon('next') +
+                '</button>',
+            )
+            .join('');
+      el.innerHTML =
+        '<div class="row"><span class="serial">' +
+        (wire ? 'Optical link' : kit[n.type].name) +
+        ' · Level ' +
+        n.level +
+        '</span><button class="cross" data-action="closeDetail" aria-label="Close">' +
+        icon('close') +
+        '</button></div><h2>' +
+        (wire ? w.label(n) : n.name) +
+        '</h2><div id="diagnosis"></div>' +
+        (!blocked && !hunting() && n.level < 3
+          ? action('upgrade', 'Upgrade · ' + price(n) + ' cr', 'cta')
+          : '') +
+        (!blocked && compute(n)
+          ? '<h3>Operating mode</h3>' +
+            buttons(
+              [
+                ['normal', 'Normal'],
+                ['eco', 'Eco'],
+                ['boost', 'Boost'],
+                ['drain', 'Drain'],
+              ],
+              n.mode,
+              'mode',
+            ) +
+            '<p>' +
+            {
+              normal: 'Standard speed and power draw.',
+              eco: 'Use less power at 78% speed.',
+              boost: '55% faster with more heat and power draw.',
+              drain: 'Clear the queue and redirect new work to other racks.',
+            }[n.mode] +
+            '</p>'
+          : '') +
+        (n.type === 'edge'
+          ? '<h3>Load balancing</h3>' +
+            buttons(
+              [
+                ['least', 'Least delay'],
+                ['round', 'Round robin'],
+                ['primary', 'Primary'],
+              ],
+              w.s.dispatch,
+              'dispatch',
+            ) +
+            '<p>' +
+            {
+              least: 'Choose the shortest estimated wait across paths and replicas.',
+              round: 'Rotate requests across available replicas.',
+              primary: 'Prefer the first replica until it goes offline.',
+            }[w.s.dispatch] +
+            '</p>'
+          : '') +
+        (links ? '<h3>Fiber ports</h3>' + links : '') +
+        (!blocked
+          ? '<div class="pair">' +
+            (!wire && kit[n.type].ports ? action('connect', 'Patch') : '') +
+            (n.type !== 'edge' ? action('off', n.off ? 'Enable' : 'Disable') : '') +
+            '</div>' +
+            (n.type !== 'edge'
+              ? action('remove', 'Recycle' + (n.paid ? ' +' + n.paid + ' cr' : ''), 'quiet')
+              : '')
+          : '');
+      el.scrollTop = 0;
+    }
+    const [state, reason] = w.diagnosis(n),
+      normal = ['Online', 'Cooling', 'Supplying'].includes(state);
+    show(
+      'diagnosis',
+      '<p class="state ' +
+        (normal ? 'healthy' : '') +
+        '">' +
+        state +
+        '</p><p>' +
+        reason +
+        '</p>' +
+        (wire || kit[n.type].ports
+          ? row('Capacity', Number(w.rate(n).toFixed(1)) + ' req/s') +
+            row('Utilization', Math.round(n.load * 100) + '%') +
+            row('Queue', n.queue.length)
+          : '') +
+        (!wire && kit[n.type].ports ? row('Ports used', w.adjacent(n).length + ' / ' + w.ports(n)) : '') +
+        (!wire
+          ? row(
+              n.type === 'power' ? 'Supply' : 'Power',
+              (n.type === 'power' ? (n.off ? 0 : n.level * 16) : w.draw(n)) + ' kW',
+            )
+          : '') +
+        (compute(n) ? row('Temperature', Math.round(n.temp) + '°C' + (n.cooled ? ' · cooled' : '')) : ''),
+    );
+  }
+  function bottlenecks() {
+    const problems = [];
+    const s = w.stats();
+    if (w.factor < 1) problems.push({ msg: 'Power shortfall', action: 'Add or upgrade a UPS.' });
+    const useful = (n) => n.type === 'cpu' || n.type === 'gpu' || n.type === 'cache';
+    for (const n of w.all) {
+      const [status, reason] = w.diagnosis(n);
+      if (
+        ['Throttled', 'Saturated'].includes(status) ||
+        (status === 'Unlinked' && useful(n)) ||
+        (compute(n) && n.temp >= 75 && !n.off)
+      ) {
+        problems.push({
+          uid: n.uid,
+          msg: (n.type === 'fiber' ? 'Fiber ' + w.label(n) : n.name) + ' · ' + (n.temp >= 75 ? 'Hot' : status),
+          action: n.temp >= 75 ? 'Add cooling nearby.' : reason,
+          rank: n.queue.length + (status === 'Unlinked' ? 100 : n.temp >= 75 ? 25 : 0),
+        });
+      }
+    }
+    if (!problems.length && !s.good && s.seconds > 1.4) {
+      const k = Number(s.ok[1] < s.sent[1]);
+      if (!w.nodes.some((n) => n.type === (k ? 'gpu' : 'cpu') && w.connected.has(n.uid) && n.mode !== 'drain'))
+        problems.push({
+          msg: (k ? 'AI' : 'Web') + ' route missing',
+          action: 'Connect a live ' + (k ? 'GPU' : 'web rack') + ' to a switch.',
+        });
+    }
+    return problems.sort((a, b) => (b.rank ?? 200) - (a.rank ?? 200));
+  }
+  function chart() {
+    const el = $('chart'),
+      x = el.clientWidth,
+      y = el.clientHeight;
+    if (!x || !y) return;
+    const c = el.getContext('2d');
+    el.width = x * 2;
+    el.height = y * 2;
+    c.scale(2, 2);
+    c.lineWidth = 1;
+    c.strokeStyle = '#cfd8dc';
+    c.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const h = 3 + (i * (y - 6)) / 3;
+      c.moveTo(0, h);
+      c.lineTo(x, h);
+    }
+    c.stroke();
+    const max = Math.max(w.m[1], w.m[2]) * 1.15;
+    for (const [i, color] of ['#008ccd', '#884bda'].entries()) {
+      const arr = w.s.history.slice(-22).map((a) => a[i]);
+      if (!arr.length) continue;
+      c.beginPath();
+      c.strokeStyle = color;
+      c.lineWidth = 2.2;
+      c.lineJoin = 'round';
+      let last;
+      arr.forEach((v, j) => {
+        last = y - 3 - ((y - 6) * v) / max;
+        c.lineTo(x - 4 - ((arr.length - 1 - j) * x) / 22, last);
+      });
+      c.stroke();
+      c.lineTo(x - 4, y);
+      c.lineTo(x - 4 - ((arr.length - 1) * x) / 22, y);
+      c.fillStyle = color + '12';
+      c.fill();
+      c.beginPath();
+      c.arc(x - 4, last, 3, 0, Math.PI * 2);
+      c.fillStyle = color;
+      c.fill();
+    }
+  }
+  function traceProbe() {
+    const active = g.overlay === 'probe',
+      index = g.channel || 0;
+    $('status').classList.toggle('probing', active);
+    $('pathView').hidden = !active;
+    if (!active) {
+      g.trace = null;
+      return;
+    }
+    const tr = w.s.traces[index];
+    g.trace = tr;
+    const route = tr?.path
+      .map((uid, i) => {
+        const n = w.by(uid);
+        if (!n) return '';
+        const label = n.type === 'fiber' ? 'Fiber' : n.name;
+        const ms = tr.waits[i];
+        return (
+          '<button data-focus="' +
+          uid +
+          '" class="' +
+          (n.type === 'fiber' ? 'hop' : '') +
+          '">' +
+          label +
+          '<small>' +
+          (ms === undefined ? '–' : ms + 'ms') +
+          '</small></button>'
+        );
+      })
+      .join('<i>›</i>');
+    show(
+      'pathView',
+      '<button class="service" data-action="channel">' +
+        (index ? 'AI' : 'Web') +
+        ' ⇄</button>' +
+        (route || '<span>' + (tr ? 'No live route' : 'Waiting for a request') + '</span>') +
+        (tr?.path.length ? '<b>' + (tr.ok ? tr.latency + 'ms' : 'Dropped') + '</b>' : '') +
+        action('probe', icon('close'), 'xtrace'),
+    );
+  }
+  function update() {
+    const a = w.stats(),
+      s = w.s,
+      m = w.m;
+    show('credits', fmt(s.cash));
+    show('watts', w.watts + '<small> / ' + w.capacity + ' kW</small>');
+    show('latency', a.p95 ? a.p95 + '<small> ms</small>' : '–');
+    show('sla', a.sent[0] + a.sent[1] ? a.score.toFixed(1) + '%' : '–');
+    $('watts').classList.toggle('low', w.factor < 1);
+    $('sla').classList.toggle('low', !a.good && a.bad > 0);
+    show(
+      'hunt',
+      icon(hunting() ? 'hall' : 'timer') +
+        '<span>' +
+        (hunting() ? 'Incident menu' : 'Fault hunt') +
+        '<small>' +
+        (hunting() ? 'Restart or return to campaign' : 'Race the clock on a live network') +
+        '</small></span>' +
+        icon('next'),
+    );
+    show(
+      'jobNo',
+      hunting()
+        ? 'Incident ' + (s.incident + 1) + '/3 · ' + time(elapsed())
+        : s.stage < 8
+          ? 'Work order ' + String(s.stage + 1).padStart(2, '0') + ' / 08'
+          : 'Overtime · ' + (s.stage - 7),
+    );
+    show('job', m[0]);
+    show('summary', m[4]);
+    const extra = w.fault
+      ? w.outage
+        ? w.label(w.by(s.trial)) + ' offline'
+        : 'Run the outage test'
+      : m[6] === 'heat'
+        ? 'Peak ' + a.peak + '°C · limit 74°C'
+        : m[6] === 'cache'
+          ? a.hitRate.toFixed(1) + ' / 6 cache hits per sec'
+          : m[6] === 'power'
+            ? s.rows === 4
+              ? 'Row D · ' + w.watts + ' / 29 kW'
+              : 'Open row D · 29 kW limit'
+            : '';
+    show(
+      'criteria',
+      stat(w.target + '% on time per service', a.good) +
+        (extra ? stat(extra, a.extra) : '') +
+        (w.factor < 1
+          ? '<div class="check over">Power exceeds supply by ' + (w.watts - w.capacity) + ' kW</div>'
+          : ''),
+    );
+    $('test').hidden = !w.fault;
+    $('test').disabled = !a.good && !w.outage;
+    show(
+      'test',
+      w.outage
+        ? 'End test and restore'
+        : { link: 'Cut uplink', rack: 'Restart AI rack', switch: 'Fail a switch' }[m[6]] || 'Run test',
+    );
+    const clearing = s.log.filter((e) => !e.good).at(-1);
+    const recover = clearing && s.time - clearing.t >= hz && !a.good;
+    show('hold', recover ? 'Recovering' : s.hold ? 'Stable service' : 'Hold target');
+    show(
+      'duration',
+      recover
+        ? Math.ceil(5 - (s.time - clearing.t) / hz) + 's to clear'
+        : Math.floor(s.hold) + ' / ' + w.need + 's',
+    );
+    $('streak').style.width = (s.hold / w.need) * 100 + '%';
+    show(
+      'rates',
+      ['Web', 'Inference']
+        .map(
+          (name, k) =>
+            '<div class="row rate k' +
+            k +
+            '"><i></i>' +
+            name +
+            '<b>' +
+            Number(a.rate[k].toFixed(1)) +
+            ' <small>/ ' +
+            m[k + 1] +
+            '</small></b></div>',
+        )
+        .join(''),
+    );
+    chart();
+    const issue = bottlenecks()[0];
+    $('alerts').classList.toggle('issue', !!issue);
+    show(
+      'alerts',
+      icon(issue ? 'warn' : 'pulse') +
+        '<span>' +
+        (issue ? issue.msg : a.good ? 'All systems healthy' : 'Measuring traffic') +
+        '</span>' +
+        icon('next'),
+    );
+    show('bays', w.nodes.length + ' / ' + s.rows * 7 + ' bays');
+    $('more').hidden = s.rows === 4 || hunting();
+    document.body.classList.toggle('hunting', hunting());
+    const focus = w.by(g.origin),
+      tool = g.tool;
+    show(
+      'actionTip',
+      !speed
+        ? '<strong>Paused</strong> · Build or press Space to resume'
+        : focus
+          ? '<strong>' + focus.name + '</strong> · Choose a second device'
+          : tool === 'patch'
+            ? s.stage === 0
+              ? 'Patch <strong>SW-01</strong> to <strong>GPU-01</strong> with two clicks or a drag'
+              : 'Select two devices to patch a fiber'
+            : tool === 'remove'
+              ? 'Select equipment or fiber to recycle'
+              : tool === 'inspect'
+                ? 'Select a rack or fiber to inspect and upgrade'
+                : kit[tool].name + ' · Select an empty bay',
+    );
+    $('lamp').classList.toggle('paused', !speed);
+    $('cancel').hidden = !focus && !kit[tool] && tool !== 'remove';
+    for (const el of document.querySelectorAll('[data-speed]'))
+      el.classList.toggle('on', +el.dataset.speed === speed);
+    for (const el of document.querySelectorAll('.layer'))
+      el.classList.toggle('on', el.dataset.action === g.overlay);
+    for (const el of document.querySelectorAll('[data-tool]')) {
+      const t = el.dataset.tool;
+      el.setAttribute('aria-pressed', g.tool === t);
+      el.classList.toggle('on', g.tool === t);
+      el.classList.toggle('short', kit[t]?.cost > s.cash);
+      if (t === 'undo') el.disabled = !w.edits.length;
+      if (kit[t]) el.disabled = hunting();
+    }
+    traceProbe();
+    hall.update();
+    detail();
+  }
+
+  function dialog(type) {
+    const s = w.s,
+      a = w.stats(),
+      m = w.m,
+      n = mission(s.stage + 1);
+    let title, html;
+    page = type;
+    $('hover').hidden = true;
+    pointer = null;
+    if (type === 'hunt') {
+      title = hunting() ? 'Fault hunt · ' + time(elapsed()) : 'Fault hunt';
+      html =
+        '<p>Three live incidents. Restore service with the equipment already installed. Your time stops while paused or reading this screen. Your campaign has its own save.</p>' +
+        (hunting()
+          ? action('campaign', 'Back to campaign', 'cta')
+          : read('hunt') && !read('hunt').ready
+            ? action('resumeHunt', 'Resume incident', 'cta')
+            : '') +
+        '<h3>Start an incident</h3>' +
+        [0, 1, 2]
+          .map(
+            (i) =>
+              '<button class="jump" data-round="' +
+              i +
+              '"><span><b>' +
+              (i + 1) +
+              ' · ' +
+              incidentMission(i)[0] +
+              '</b><small>' +
+              (bestTimes[i] ? 'Best time ' + time(bestTimes[i]) : 'No time recorded') +
+              '</small></span>' +
+              icon('next') +
+              '</button>',
+          )
+          .join('') +
+        '<p>Starting an incident replaces the current attempt. Your best times stay saved.</p>';
+    } else if (type === 'plan') {
+      title = m[0];
+      html =
+        '<p>' +
+        m[4] +
+        '</p>' +
+        row('Web requests', m[1] + ' per second') +
+        row('Inference requests', m[2] + ' per second') +
+        row('Each service', w.target + '% within 1 second') +
+        row('Maintain for', w.need + ' consecutive seconds') +
+        '<h3>Engineering hint</h3><p>' +
+        m[5] +
+        '</p>' +
+        (!hunting() && s.stage < 8
+          ? '<h3>Bonus stars</h3><p>Finish with at least ' +
+            fmt(reserve[s.stage]) +
+            ' credits and P95 at or below 350 ms. Each target adds a star.</p>'
+          : '') +
+        action('trace', 'Find bottlenecks', 'cta');
+    } else if (type === 'trace') {
+      const issues = bottlenecks();
+      title = 'Traffic report';
+      html =
+        '<p>Each service must respond in one second. Rates and latency use the last five seconds. P95 is the time within which 95% of completed requests returned.</p>' +
+        ['Web', 'Inference'].map((k, i) => row(k + ' on time', a.ok[i] + ' / ' + a.sent[i])).join('') +
+        row('Late or dropped', a.bad) +
+        row('P95 latency', a.p95 + ' ms') +
+        row('Cache hits', a.hitRate.toFixed(1) + '/s') +
+        '<h3>Inspect bottlenecks</h3>' +
+        (issues
+          .map(
+            (b) =>
+              '<button class="jump" ' +
+              (b.uid ? 'data-focus="' + b.uid + '"' : 'data-action="power"') +
+              '><span><b>' +
+              b.msg +
+              '</b><small>' +
+              b.action +
+              '</small></span>' +
+              icon('next') +
+              '</button>',
+          )
+          .join('') || '<p>No blocked routes. Check capacity and the work order conditions.</p>') +
+        action('load', 'View queues', 'cta');
+    } else if (type === 'menu') {
+      title = 'Control room';
+      html =
+        '<p>' +
+        (storage
+          ? 'Saved automatically in this browser. The factory and data hall have independent saves.'
+          : 'Storage is unavailable. Your changes last until you leave this page.') +
+        '</p>' +
+        ['music', 'effects']
+          .map(
+            (k) =>
+              '<label class="row">' +
+              (k === 'music' ? 'Music' : 'Effects') +
+              '<input type="range" min="0" max="100" value="' +
+              Math.round(100 * prefs[k]) +
+              '" id="' +
+              k +
+              '"></label>',
+          )
+          .join('') +
+        '<label class="row">Mute all<input type="checkbox" id="muted" ' +
+        (prefs.muted ? 'checked' : '') +
+        '></label><label class="row">Reduced motion<input type="checkbox" id="reduced" ' +
+        (prefs.reduced ? 'checked' : '') +
+        '></label>' +
+        action('guide', 'How to play') +
+        action('hunt', hunting() ? 'Fault hunt and campaign' : 'Play Fault hunt') +
+        '<h3>Game modes</h3><div class="pair"><a id="factoryLink" href="factory.html">Orbital Factory</a>' +
+        (globalThis.networkArt
+          ? ''
+          : '<a href="orbital/">Shifts</a>' +
+            (location.protocol === 'file:' ? '' : '<a href="classic/">Classic</a>')) +
+        '</div>' +
+        (hunting()
+          ? action('campaign', 'Return to campaign', 'quiet')
+          : action('restart', 'Reset data hall', 'quiet'));
+    } else if (type === 'guide') {
+      title = 'Running your hall';
+      html =
+        '<p>Patch your gateway to a switch, then the switch to both rack types. Watch the blue web and violet inference requests. Click a cable badge or use Inspect to see the queue and upgrade a bottleneck.</p>' +
+        '<h3>Keep requests moving</h3><p>Each link and device has a capacity in requests per second. A queue adds latency. Only work completed within one second counts toward the target. Failed requests leave the five-second window as you recover.</p>' +
+        '<h3>Trace a request</h3><p>Choose Trace and switch between Web and AI at the bottom of the floor. The path shows the most recent request and how long it spent at each hop. Select a hop to inspect it.</p><h3>Build for failure</h3><p>Patch racks to two switches for redundancy. The gateway selects a path and a replica automatically. Inspect it to change the load balancer. Drain a rack to move new traffic away before maintenance.</p>' +
+        '<h3>Balance your budget</h3><p>Clearing work orders funds the next build. Recycle gear to recover its cost. An overloaded power feed slows the whole hall. Hot racks throttle at 83°C. Cooling and UPS units need no fiber.</p>' +
+        '<h3>Controls</h3><p>1–9 tools · 0 undo · Space pause · T trace · Q queues · H heat · P power · M mute · Esc cancel. Right-click to inspect. Select a device twice with Patch to open its settings.</p>' +
+        action('close', 'Back to the hall', 'cta');
+    } else if (type === 'restart') {
+      title = 'Reset this hall?';
+      html =
+        '<p>This replaces your data hall and work orders. Your other game saves are kept.</p><div class="pair">' +
+        action('menu', 'Cancel') +
+        action('reset', 'Start fresh', 'cta') +
+        '</div>';
+    } else {
+      if (hunting()) {
+        title = 'Incident resolved';
+        html =
+          '<p>Service restored. Both web and inference traffic are within target.</p>' +
+          row('Repair time', time(elapsed())) +
+          row('Personal best', time(bestTimes[s.incident] || elapsed())) +
+          row('On time', a.score.toFixed(1) + '%') +
+          row('P95 latency', a.p95 + ' ms') +
+          (s.incident < 2
+            ? '<button class="cta" data-round="' + (s.incident + 1) + '">Next incident</button>'
+            : '') +
+          action('hunt', 'All incidents') +
+          action('campaign', 'Back to campaign');
+      } else {
+        title = s.stage === 7 ? 'Data center online' : s.stage > 7 ? 'Incident resolved' : m[0] + ' complete';
+        const count = medals(s.wins.at(-1));
+        html =
+          (s.stage < 8
+            ? '<div class="medals" aria-label="' +
+              count +
+              ' stars">' +
+              [0, 1, 2]
+                .map(
+                  (i) =>
+                    '<span class="' +
+                    (i < count ? 'earned' : '') +
+                    '"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 1 3.5 7 7.5 1-5.6 5.5 1.5 7.5-6.9-3.6L5.1 22l1.5-7.5L1 9l7.5-1z"/></svg></span>',
+                )
+                .join('') +
+              '<b>' +
+              awards() +
+              ' / 24 campaign stars</b></div>'
+            : '') +
+          '<p>' +
+          (s.stage === 7
+            ? 'All eight work orders cleared. Your hall survived a live switch outage. Stay on call to stress-test this design.'
+            : w.fault
+              ? 'The backup path kept both services running. Your equipment will return online.'
+              : 'Both services met the response target.') +
+          '</p>' +
+          row('On time', a.score.toFixed(1) + '%') +
+          row('P95 latency', a.p95 + ' ms') +
+          row('Power draw', w.watts + ' kW') +
+          row('Credits kept', fmt(s.cash)) +
+          (s.stage < 8
+            ? '<p class="bonus">Bonus stars for P95 ≤ 350 ms and ' +
+              fmt(reserve[s.stage]) +
+              ' credits kept.</p>'
+            : '') +
+          (s.stage >= 7
+            ? row('Requests served', fmt(s.total)) +
+              row('Late or dropped', fmt(s.drops)) +
+              row('Total time', time(s.time))
+            : '') +
+          '<h3>Next · ' +
+          n[0] +
+          '</h3><p>' +
+          n[4] +
+          '</p>' +
+          action(
+            'next',
+            (s.stage >= 7 ? 'Stay on call' : 'Next work order') + ' · +' + fmt(n[3]) + ' cr',
+            'cta',
+          ) +
+          (s.stage >= 7 ? action('menu', 'Options and game modes', 'quiet') : '');
+      }
+    }
+    pop.innerHTML =
+      '<div class="row"><span class="serial">' +
+      (type === 'win' ? 'Service verified' : 'Throughput') +
+      '</span>' +
+      (type === 'win' ? '' : action('close', icon('close'), 'cross')) +
+      '</div><h2>' +
+      title +
+      '</h2>' +
+      html;
+    if ($('factoryLink') && globalThis.networkArt) $('factoryLink').href = '#factory';
+    if (!pop.open) pop.showModal();
+    pop.scrollTop = 0;
+  }
+  function close() {
+    pop.close();
+    page = '';
+    lastTick = performance.now();
+    if (w.s.ready) dialog('win');
+  }
+  function speedTo(v) {
+    if (v === 0 && !speed) v = previous;
+    if (speed) previous = speed;
+    speed = v;
+    sound.play(speed ? 'resume' : 'pause');
+    update();
+  }
+  function switchLab(to) {
+    save();
+    w = g.lab = to;
+    g.tool = hunting() || w.s.stage ? 'inspect' : 'patch';
+    g.origin = g.selected = null;
+    g.overlay = '';
+    speed = 1;
+    acc = 0;
+    pointer = null;
+    detailKey = '';
+    clearTimeout(timer);
+    $('toast').className = '';
+    close();
+    hall.resize();
+    update();
+    save();
+  }
+  function act(k) {
+    const n = w.by(g.selected);
+    $('hover').hidden = true;
+    if (['plan', 'trace', 'menu', 'guide', 'restart', 'hunt'].includes(k)) dialog(k);
+    else if (k === 'close') close();
+    else if (k === 'campaign') switchLab(new Lab(read('save')));
+    else if (k === 'resumeHunt') switchLab(new Lab(read('hunt')));
+    else if (k === 'channel') {
+      g.channel = g.channel ? 0 : 1;
+      update();
+    } else if (k === 'next') {
+      w.advance();
+      close();
+      g.overlay = '';
+      pick('inspect');
+      redraw();
+    } else if (k === 'reset') {
+      w = g.lab = new Lab();
+      close();
+      g.overlay = '';
+      speed = 1;
+      g.origin = g.selected = null;
+      g.tool = 'patch';
+      hall.resize();
+      redraw();
+    } else if (k === 'connect' && n) {
+      pick('patch');
+      g.origin = n.uid;
+      update();
+    } else if (k === 'upgrade' && n) {
+      if (w.upgrade(n.uid)) redraw();
+      else events();
+    } else if (k === 'off' && n) {
+      if (w.set(n.uid, 'off', !n.off)) redraw();
+    } else if (k === 'remove' && n) {
+      if (w.remove(n.uid)) {
+        g.selected = null;
+        redraw();
+      } else events();
+    } else if (k === 'closeDetail' || k === 'cancel') pick('inspect');
+    else if (k === 'expand') {
+      if (w.expand()) redraw();
+      else events();
+    } else if (k === 'test') {
+      if (w.test()) redraw();
+      else events();
+    } else if (k === 'sound') {
+      prefs.muted = !prefs.muted;
+      mix();
+    } else if (['load', 'heat', 'power', 'probe'].includes(k)) {
+      const want = pop.open || g.overlay !== k;
+      if (pop.open) close();
+      g.overlay = want ? k : '';
+      update();
+    }
+  }
+  document.addEventListener('pointerdown', () => sound.unlock(), { capture: true });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    if (e.detail) b.blur();
+    const d = b.dataset;
+    if (b.closest('#stage')) {
+      if (!e.detail && d.cell)
+        use({ uid: d.uid ? +d.uid : null, x: +d.cell.split(',')[0], y: +d.cell.split(',')[1] });
+      else if (!e.detail && d.wire) inspect(d.wire);
+      return;
+    }
+    if (d.speed !== undefined) return speedTo(+d.speed);
+    if (d.round !== undefined) {
+      switchLab(makeIncident(+d.round));
+      return;
+    }
+    if (d.tool) {
+      sound.play('select');
+      pick(d.tool);
+      return;
+    }
+    if (d.focus) {
+      if (pop.open) close();
+      inspect(d.focus.includes('-') ? d.focus : +d.focus);
+      return;
+    }
+    if ((d.mode || d.dispatch) && g.selected) {
+      if (w.set(g.selected, d.mode ? 'mode' : 'dispatch', d.mode || d.dispatch)) redraw();
+      return;
+    }
+    if (d.action) {
+      sound.play('click');
+      act(d.action);
+    }
+  });
+  pop.addEventListener('input', (e) => {
+    const { id, value, checked } = e.target;
+    if (id === 'muted' || id === 'reduced') prefs[id] = checked;
+    else if (id === 'music' || id === 'effects') {
+      prefs[id] = +value / 100;
+      prefs.muted = false;
+      $('muted').checked = false;
+    }
+    mix();
+  });
+  pop.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    if (page !== 'win') close();
+  });
+  function tooltip(text, x, y) {
+    const el = $('hover');
+    el.hidden = !text;
+    if (!text) return;
+    show('hover', text);
+    el.style.left = clamp(x - el.offsetWidth / 2, 6, innerWidth - el.offsetWidth - 6) + 'px';
+    el.style.top = (y - el.offsetHeight - 10 > 2 ? y - el.offsetHeight - 10 : y + 36) + 'px';
+  }
+  document.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch' || pop.open || pointer) return;
+    const b = e.target.closest('[data-tool]');
+    if (!b) {
+      $('hover').hidden = true;
+      return;
+    }
+    const t = b.dataset.tool,
+      rect = b.getBoundingClientRect();
+    if (hunting() && kit[t])
+      return tooltip(
+        'Repair this incident with the equipment on the floor.',
+        rect.left + rect.width / 2,
+        rect.top,
+      );
+    const desc =
+      kit[t]?.desc ||
+      {
+        patch: 'Click two devices or drag to connect them.',
+        inspect: 'Select equipment or fiber to inspect and upgrade.',
+        remove: 'Recover the full purchase price of a device or fiber.',
+        undo: 'Undo the last build or settings change.',
+      }[t];
+    tooltip(
+      '<b>' + toolName(t) + (kit[t] ? ' · ' + kit[t].watts + ' kW' : '') + '</b><br>' + desc,
+      rect.left + rect.width / 2,
+      rect.top,
+    );
+  });
+  stage.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const p = hit(e);
+    if (p.uid) inspect(p.uid);
+    else pick('inspect');
+  });
+  stage.onpointerdown = (e) => {
+    if (e.button !== 0 || pointer || pop.open) return;
+    $('hover').hidden = true;
+    const p = hit(e);
+    pointer = { ...p, id: e.pointerId };
+    stage.setPointerCapture(e.pointerId);
+  };
+  stage.onpointermove = (e) => {
+    const { uid, x, y, q } = hit(e);
+    hall.hover = w.by(uid) || (Number.isInteger(y) ? { x, y } : null);
+    if (
+      pointer &&
+      g.tool === 'patch' &&
+      kit[w.by(pointer.uid)?.type]?.ports &&
+      Math.hypot(q.x - pointer.q.x, q.y - pointer.q.y) > 8
+    ) {
+      g.origin = pointer.uid;
+      hall.dragAt = q;
+      pointer.drag = true;
+    }
+  };
+  stage.onpointerup = (e) => {
+    if (!pointer || pointer.id !== e.pointerId) return;
+    const p = hit(e),
+      was = pointer;
+    pointer = null;
+    hall.dragAt = null;
+    hall.hover = null;
+    if (was.drag) {
+      if (p.uid && p.uid !== was.uid) patch(was.uid, p.uid);
+      else update();
+    } else if (p.uid === was.uid && Math.hypot(was.q.x - p.q.x, was.q.y - p.q.y) < 17) use(was);
+  };
+  stage.onpointerleave = () => {
+    if (!pointer) hall.hover = null;
+  };
+  stage.onpointercancel = () => {
+    pointer = null;
+    hall.dragAt = null;
+    hall.hover = null;
+  };
+  document.addEventListener('keydown', (e) => {
+    sound.unlock();
+    if (pop.open || e.repeat) return;
+    const k = e.key.toLowerCase();
+    if (e.ctrlKey || e.metaKey) {
+      if (k === 'z') {
+        e.preventDefault();
+        pick('undo');
+      }
+      return;
+    }
+    if (k === ' ' && !e.target.matches('button:focus-visible')) {
+      e.preventDefault();
+      speedTo(0);
+      return;
+    }
+    if (k === 'escape') {
+      if (g.selected || g.origin || g.tool !== 'inspect') pick('inspect');
+      else act('menu');
+      return;
+    }
+    if (/^\d$/.test(k)) {
+      pick(tray[(+k + 9) % 10]);
+      return;
+    }
+    const action = { t: 'probe', q: 'load', h: 'heat', p: 'power', m: 'sound', '?': 'guide' }[k];
+    if (action) act(action);
+  });
+  function frame(now) {
+    const dt = Math.min(0.2, Math.max(0, now - lastTick) / 1000);
+    lastTick = now;
+    if (!document.hidden && !pop.open && speed && !w.s.ready) {
+      acc += dt * speed * hz;
+      while (acc >= 1) {
+        w.step();
+        acc--;
+      }
+      events();
+    }
+    if (now - prevUi > 170) {
+      update();
+      prevUi = now;
+      sound.update(clamp((w.m[1] + w.m[2]) / 34, 0, 1), !speed || pop.open || document.hidden, w.outage);
+    }
+    if (now - lastSave > 2400) {
+      save();
+      lastSave = now;
+    }
+    hall.draw(now, acc);
+    requestAnimationFrame(frame);
+  }
+  window.addEventListener('pagehide', save);
+  document.addEventListener('visibilitychange', () => {
+    save();
+    lastTick = performance.now();
+  });
+  new ResizeObserver(() => hall.resize()).observe(stage);
+  update();
+  if (w.s.ready) dialog('win');
+  requestAnimationFrame(frame);
+})();

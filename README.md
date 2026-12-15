@@ -1,52 +1,40 @@
 # Throughput · The Inference Grid
 
-[Play Orbital Factory](https://throughput-the-inference-grid.ericrolph.workers.dev/) · [Orbital Shifts](https://throughput-the-inference-grid.ericrolph.workers.dev/orbital/) · [Unity Classic](https://throughput-the-inference-grid.ericrolph.workers.dev/classic/)
+[Play Data Center](https://throughput-the-inference-grid.ericrolph.workers.dev/) · [Orbital Factory](https://throughput-the-inference-grid.ericrolph.workers.dev/factory.html) · [Orbital Shifts](https://throughput-the-inference-grid.ericrolph.workers.dev/orbital/) · [Unity Classic](https://throughput-the-inference-grid.ericrolph.workers.dev/classic/)
 
-Build an automated factory in orbit. Route data through processors, find the first machine holding up the line, and decide where the next sector will earn its keep. Your factory runs while you build. Pause whenever you want to plan.
+Keep a data center running through a product launch, a heat spike, maintenance and outages. A second switch gives you a backup path only if the surviving links and racks can carry the extra load.
 
-## First shipments
+## First shift
 
-1. Drag a belt across the gap between the green tokens and the orange dock. On a touch screen you can tap the dashed guide.
-2. Replace a belt after the top CPU with a GPU to start shipping models. Put another dock on the lower line to keep selling tokens.
-3. Select a machine to check inputs, speed, power and upgrades. If a queue forms, open the exports counter at the top to jump to the blockage. The lower report tracks the selected sector.
-4. Split a token line with a router. Feed one branch into a GPU and send the other straight to a foundry. Route the GPU's output into that foundry and ship the cores.
+1. Use Patch to connect SW-01 and GPU-01. You can drag or select the two endpoints. Web requests glow blue and inference jobs glow violet.
+2. Inspect a rack or a fiber badge to see its capacity, utilization and queue. Use Trace to follow the most recent request. Switch services on the strip below the hall. Select a hop to inspect it.
+3. Budget for the next spike. Compare capacity in requests per second with demand. Add web and AI replicas or upgrade the saturated component. Patch new equipment into the network. UPS and cooling units need no fiber.
+4. Build independent paths, then start an outage test. If the network goes down, patch around the fault or restore service and retry. Changes to the network carry into the next work order.
 
-| Machine | Input | Output |
-| --- | --- | --- |
-| Data tap | Cyan seam | Data |
-| CPU | 1 data | 1 token |
-| GPU | 2 tokens | 1 model |
-| Foundry | 1 token and 1 model | 1 core |
-| Selling dock | Token, model or core | Credits |
+Each service must complete its own share of requests within one second. The five-second rolling window includes late and dropped requests. P95 is the 95th percentile latency of completed requests. Every campaign work order awards a completion star, a latency star for P95 at or below 350 ms and a budget star for keeping the listed reserve. Check the hint for each target. After eight orders, keep the same hall for optional on-call stress tests.
 
-Belts merge from the sides. Drag a straight line across another belt to create a bridge. A full exit backs up its input. Select a router to change its filter or give the straight path priority. A cooler speeds up nearby processors. Reactors supply the whole network, and a power shortfall slows production.
+In **Fault hunt**, take over a broken hall with a zero purchasing budget. Three incidents track personal bests in simulation time. Menus and pause stop the clock. On phones, start from Options.
 
-## Build a network
+## Engineering model
 
-- Complete ten goals and continue into Deep orbit. Six rotating projects test scaling, intersector freight, product diversity on each deck, supply balance, regional throughput and specialized core plants. Targets increase on later cycles.
-- Timed orders are optional. Fill them to buy research, including automatic order renewal, freight relays and level III machinery.
-- Expand to adjacent sectors on the map. Their bonuses favor different machines. Each new sector adds 96 tiles and four seams. Copy a working line and paste it on a matching seam. After shipping a core, spend credits and chips on local upgrades.
-- Run belts across sector boundaries or pair two docks on one freight channel. A blocked receiver stops incoming cargo. Only a selling dock earns revenue. A sector is active if it sold an item in the last 20 simulation seconds. Rates use the same window.
-- Open **Troubleshoot** for a separate two-sector repair puzzle. Bring exports to 320 per minute while shipping ten cores and keeping both sectors active. Select the goal for a hint.
-
-Options includes sound, reduced motion, saves and links to the previous editions on the hosted game. The main factory and Troubleshoot each save separately in the current browser. Menus and hidden tabs pause production. Storage can be cleared or unavailable in private browsing and on local files. [Orbital Shifts has its own controls and saves.](docs/ORBITAL.md)
+- The simulator runs at 20 ticks per second. A request queues at the gateway, each fiber link, each switch and the destination. The route planner estimates delay from the work already queued and the requests still in transit. An outage can drop requests on that path. New requests find surviving paths.
+- Inspect the gateway to change how it selects replicas. Choose least estimated delay, round robin or a preferred primary. A cache can serve repeated web requests. Uncached work still needs a web rack.
+- Normal, Eco and Boost trade throughput against heat and power. Drain stops new assignments. A rack throttles at 83°C. Cooling covers a square around the installed unit. Exceeding power supply slows every active processor.
+- The model uses game-scale workloads, fixed request sizes and simplified power and thermal behavior. It is designed for play.
 
 | Control | Action |
 | --- | --- |
-| 1–9, 0 | Select a building tool, inspect |
-| Drag with Belt, Shift | Draw a route, change corner order |
-| R, X, Ctrl Z | Rotate, dismantle for a full refund, undo an edit |
-| C then drag, V | Copy a rectangle, paste the saved blueprint |
-| Inspect and drag, middle drag, wheel, Home | Pan, pan, zoom, fit sector |
-| Right click, Esc | Inspect, cancel or open Options |
-| F, P | Flow and power overlays |
-| G, T, O | Sectors, research, orders |
-| Space, M, ? | Pause or resume, toggle sound, open the guide |
-| Arrow keys, Enter | Target a tile and act |
+| 1–9 | Patch, inspect, install hardware or recycle |
+| Right click, Esc | Inspect equipment, cancel the current tool or open Options |
+| 0 or Ctrl Z | Undo the last edit within a work order |
+| T, Q, H, P | Trace a request, show queues, heat or power |
+| Space, M, ? | Pause, mute or open the guide |
+
+Data Center, Fault hunt and the older games save separately in browser storage. The hosted and offline copies have separate storage. Clearing site data or using a private window can remove progress. See the guides for [Orbital Factory](docs/FACTORY.md) and [Orbital Shifts](docs/ORBITAL.md).
 
 ## Run locally
 
-Open `dist/index.html` directly or serve all three games from the repository root.
+Open `dist/index.html` directly or serve all four games from the repository root.
 
 ```sh
 python -m http.server 8080 --bind 127.0.0.1 --directory dist
@@ -55,7 +43,9 @@ python -m http.server 8080 --bind 127.0.0.1 --directory dist
 Open [the local game](http://127.0.0.1:8080/). Use Node 24 or newer for single-file offline builds. No package install is required.
 
 ```sh
+# Data Center and Orbital Factory in one offline file
 node tools/pack.mjs Throughput.html
+node tools/pack.mjs --factory Throughput-Factory.html
 node tools/pack.mjs --orbital Throughput-Orbital.html
 ```
 
@@ -63,9 +53,11 @@ node tools/pack.mjs --orbital Throughput-Orbital.html
 
 | Path | Purpose |
 | --- | --- |
+| `dist/network/sim.js`, `incident.js` | Network simulation, workloads, service objectives and recovery puzzles |
+| `dist/index.html`, `dist/network/` | Data hall, interface, input, saves, rendered equipment and adaptive audio |
 | `dist/works/factory.js`, `challenge.js` | Fixed 20 Hz simulation, goals, trade, power and scenario |
 | `dist/works/deck.js` | Canvas renderer, projections and moving cargo |
-| `dist/index.html`, `dist/works/play.js`, `ui.css` | Controls, interface and browser saves |
+| `dist/factory.html`, `dist/works/play.js`, `ui.css` | Controls, interface and browser saves |
 | `dist/works/sound.js` | Synthesized effects and adaptive music |
 | `art/`, `dist/works/props/` | Blender generators and transparent renders |
 | `dist/orbital/` | Orbital Shifts campaign and daily challenge |
@@ -74,13 +66,15 @@ node tools/pack.mjs --orbital Throughput-Orbital.html
 ## Verify
 
 ```sh
-node --test Tests/factory.test.cjs Tests/challenge.test.cjs Tests/orbit.test.cjs
+node --test Tests/network.test.cjs Tests/incident.test.cjs Tests/factory.test.cjs Tests/challenge.test.cjs Tests/orbit.test.cjs
 dotnet test Tests/SimTests/Throughput.SimTests.csproj --configuration Release
 ```
 
-Browser checks require Python Playwright and Google Chrome. They use fresh contexts and visible controls. Each accepts an optional game path and screenshot directory. The factory and challenge tests also accept a hosted URL.
+Browser checks require Python Playwright and Google Chrome. They use fresh contexts and visible controls. All accept an optional game path. All except the incident test accept a second argument for the screenshot directory. Network and Factory checks also accept a hosted URL. Factory checks automatically switch to the factory when launched against the combined offline build.
 
 ```sh
+python Tests/network_ui.py
+python Tests/incident_ui.py
 python Tests/factory_ui.py
 python Tests/challenge_ui.py
 python Tests/expansion_ui.py
@@ -92,6 +86,7 @@ python Tests/playthrough.py
 Use a new background Blender 5.3 process. The factory kit contains a gallery and seven individual scenes. See [art and font credits](art/README.md).
 
 ```sh
+blender --background --factory-startup --python-exit-code 1 --python art/datacenter.py -- --blend Datacenter.blend
 blender --background --factory-startup --python-exit-code 1 --python art/works.py -- --blend Works.blend
 blender --background --factory-startup --python-exit-code 1 --python art/hardware.py -- --blend hardware.blend
 blender --background --factory-startup --python-exit-code 1 --python art/shuttle.py

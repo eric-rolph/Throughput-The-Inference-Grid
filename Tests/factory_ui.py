@@ -12,7 +12,17 @@ import sys
 from playwright.sync_api import expect, sync_playwright
 
 
-DEFAULT_GAME = Path(__file__).resolve().parents[1] / 'dist' / 'index.html'
+DEFAULT_GAME = Path(__file__).resolve().parents[1] / 'dist' / 'factory.html'
+
+
+def open_factory(page, url):
+    page.goto(url)
+    # The combined offline edition opens on Data Center.
+    if page.locator('#plant').count():
+        page.locator('header [data-action="menu"]').click()
+        page.locator('#factoryLink').click()
+        page.locator('#world').wait_for()
+    page.evaluate('document.fonts.ready')
 
 
 def cell(page, x, y):
@@ -82,8 +92,7 @@ def play(browser, game, shots):
         dialog.get_by_role('button', name='Close', exact=True).click()
         expect(dialog).to_be_hidden()
 
-    page.goto(game if isinstance(game, str) else game.as_uri())
-    page.evaluate('document.fonts.ready')
+    open_factory(page, game if isinstance(game, str) else game.as_uri())
     goal('First shipment')
     photo('01-start')
     expect(page.locator('#rpm')).to_have_text(re.compile(r'^0\s*/min'))

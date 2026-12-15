@@ -6,15 +6,14 @@ from pathlib import Path
 import sys
 
 from playwright.sync_api import expect, sync_playwright
-from factory_ui import DEFAULT_GAME, cell
+from factory_ui import DEFAULT_GAME, cell, open_factory
 
 
 def campaign(page, index, shots=None):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.set_default_timeout(6000)
-    page.goto(index)
-    page.evaluate('document.fonts.ready')
+    open_factory(page, index)
     floor = page.locator('#world')
     pop = page.locator('#pop')
     key = page.keyboard.press
