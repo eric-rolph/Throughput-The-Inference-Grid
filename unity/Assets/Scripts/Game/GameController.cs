@@ -148,8 +148,20 @@ namespace Throughput.Game
                     Debug.Log($"[DebugCmd] place {p[1]} @{p[2]},{p[3]} -> {(b != null ? "OK" : "refused: " + _world.CheckPlace(kind, int.Parse(p[2]), int.Parse(p[3])).Reason)}");
                     break;
                 }
-                case "sell": _world.TrySell(_world.BuildingIdAt(int.Parse(p[1]), int.Parse(p[2]))); break;
-                case "toggle": _world.ToggleBuilding(_world.BuildingIdAt(int.Parse(p[1]), int.Parse(p[2]))); break;
+                case "sell":
+                {
+                    if (p.Length < 3 || !int.TryParse(p[1], out int sx) || !int.TryParse(p[2], out int sy)) break;
+                    int sellId = _world.BuildingIdAt(sx, sy);
+                    if (sellId >= 0) _world.TrySell(sellId);
+                    break;
+                }
+                case "toggle":
+                {
+                    if (p.Length < 3 || !int.TryParse(p[1], out int tx) || !int.TryParse(p[2], out int ty)) break;
+                    int toggleId = _world.BuildingIdAt(tx, ty);
+                    if (toggleId >= 0) _world.ToggleBuilding(toggleId);
+                    break;
+                }
                 case "buyuplink": _world.BuyUplink(); break;
                 case "substation": _world.OrderSubstation(); break;
                 case "speed": SetSpeed(float.Parse(p[1])); break;

@@ -255,7 +255,7 @@ namespace Throughput.Game
 
         private void BuildCorners()
         {
-            RectTransform speed = UiBuilder.Panel(_canvas.transform, "Speed", Color.clear);
+            RectTransform speed = UiBuilder.Panel(_canvas.transform, "Speed", Color.clear, raycastTarget: false);
             UiBuilder.Place(speed, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-438, -110), new Vector2(-8, -54));
             string[] labels = { "II", "1x", "3x" };
             float[] mults = { 0f, 1f, 3f };
