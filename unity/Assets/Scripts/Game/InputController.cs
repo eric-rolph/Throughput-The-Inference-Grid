@@ -77,6 +77,7 @@ namespace Throughput.Game
         {
             _placing = null;
             if (_ghost != null) _ghost.enabled = false;
+            if (_ghostRing != null) _ghostRing.enabled = false;
             if (_caption != null) _caption.gameObject.SetActive(false);
             if (_game != null && _game.Renderer != null) _game.Renderer.PlacingKind = null;
             if (_game != null && _game.Hud != null) _game.Hud.SetModeHint("");

@@ -21,6 +21,10 @@ namespace Throughput.Game
         private Texture2D _heatTex;
         private SpriteRenderer _heatQuad;
         private float _heatTexClock;
+        private bool _heatWasVisible;
+        private Coroutine _cameraNudgeCo;
+        private Vector3 _cameraBasePos;
+        private bool _cameraShaking;
 
         private sealed class BuildingView
         {
@@ -112,6 +116,11 @@ namespace Throughput.Game
             _heatTex = new Texture2D(DcWorld.GridW, DcWorld.GridH, TextureFormat.RGBA32, false);
             _heatTex.filterMode = FilterMode.Bilinear;
             _heatTex.wrapMode = TextureWrapMode.Clamp;
+            var initPx = new Color32[DcWorld.GridW * DcWorld.GridH];
+            Color32 ambient = GameTheme.HeatColor(Balance.AmbientC);
+            for (int i = 0; i < initPx.Length; i++) initPx[i] = ambient;
+            _heatTex.SetPixels32(initPx);
+            _heatTex.Apply();
             var go = new GameObject("HeatOverlay");
             go.transform.SetParent(_root, false);
             _heatQuad = go.AddComponent<SpriteRenderer>();
@@ -328,10 +337,15 @@ namespace Throughput.Game
                                   PlacingKind == BuildingKind.Crac;
             bool visible = ShowHeat || placingThermal;
             _heatQuad.enabled = visible;
-            if (!visible) return;
+            if (!visible)
+            {
+                _heatWasVisible = false;
+                return;
+            }
 
             _heatTexClock += dt;
-            if (_heatTexClock < 0.5f) return;
+            if (_heatWasVisible && _heatTexClock < 0.5f) return;
+            _heatWasVisible = true;
             _heatTexClock = 0f;
 
             var px = new Color32[DcWorld.GridW * DcWorld.GridH];
@@ -355,6 +369,7 @@ namespace Throughput.Game
                 bool child = (b.Spec.IsRack || b.Kind == BuildingKind.Crac) && b.PduId >= 0;
                 bool pdu = b.Kind == BuildingKind.Pdu;
                 if (!child && !pdu) continue;
+                if (child && (b.PduId >= _world.Buildings.Count || _world.Buildings[b.PduId].Removed)) continue;
 
                 while (_cables.Count <= needed)
                 {
@@ -372,6 +387,7 @@ namespace Throughput.Game
                 if (pdu)
                 {
                     Building feed = _world.Buildings[0];
+                    if (feed.Removed) { line.enabled = false; needed--; continue; }
                     from = new Vector3(feed.X + 0.5f, feed.Y + 0.5f, 0);
                     to = new Vector3(b.X + 0.5f, b.Y + 0.5f, 0);
                 }
@@ -501,20 +517,28 @@ namespace Throughput.Game
                 sr.color = Color.white;
                 sr.sortingOrder = 9;
                 _flashes.Add(new Flash { Sr = sr, Life = 0.5f });
-                if (_cam != null) StartCoroutine(CameraNudge());
+                if (_cam != null)
+                {
+                    if (_cameraNudgeCo != null) StopCoroutine(_cameraNudgeCo);
+                    if (_cameraShaking) _cam.transform.position = _cameraBasePos;
+                    _cameraNudgeCo = StartCoroutine(CameraNudge());
+                }
             }
             _world.TripEvents.Clear();
         }
 
         private System.Collections.IEnumerator CameraNudge()
         {
-            Vector3 basePos = _cam.transform.position;
+            _cameraBasePos = _cam.transform.position;
+            _cameraShaking = true;
             for (int i = 0; i < 6; i++)
             {
-                _cam.transform.position = basePos + (Vector3)(Random.insideUnitCircle * 0.12f);
+                _cam.transform.position = _cameraBasePos + (Vector3)(Random.insideUnitCircle * 0.12f);
                 yield return null;
             }
-            _cam.transform.position = basePos;
+            _cam.transform.position = _cameraBasePos;
+            _cameraShaking = false;
+            _cameraNudgeCo = null;
         }
 
         private void TickFlashes(float dt)

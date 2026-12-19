@@ -21,12 +21,13 @@ namespace Throughput.Game
             return canvas;
         }
 
-        public static RectTransform Panel(Transform parent, string name, Color color)
+        public static RectTransform Panel(Transform parent, string name, Color color, bool raycastTarget = true)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var img = go.AddComponent<Image>();
             img.color = color;
+            img.raycastTarget = raycastTarget;
             return go.GetComponent<RectTransform>();
         }
 
@@ -43,6 +44,7 @@ namespace Throughput.Game
             t.alignment = anchor;
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
             t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.raycastTarget = false;
             return t;
         }
 
