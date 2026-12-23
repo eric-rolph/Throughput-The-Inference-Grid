@@ -1,152 +1,109 @@
 # Throughput · The Inference Grid
 
-[Play Data Center](https://throughput-the-inference-grid.ericrolph.workers.dev/) · [Encore](https://throughput-the-inference-grid.ericrolph.workers.dev/encore/) · [Orbital Factory](https://throughput-the-inference-grid.ericrolph.workers.dev/factory.html) · [Orbital Shifts](https://throughput-the-inference-grid.ericrolph.workers.dev/orbital/) · [Unity Classic](https://throughput-the-inference-grid.ericrolph.workers.dev/classic/)
+Build a data center in your browser: patch the fiber, sign customers and keep every request on time. A batch render can wait for quiet links. A live caption has less than a second. Both compete for the same AI rack while your production line ships new models.
 
-Build a data center, sign customers and automate the hall. A batch render can wait for quiet links. A live caption has less than a second. Both compete for the same AI rack while your production line ships new models.
+**[Play Data Center](https://throughput-the-inference-grid.ericrolph.workers.dev/)**
 
-## First shift
+<p>
+  <img src="dist/network/props/switch.png" alt="Switch: a stack of network units with colored cables" width="105" />
+  <img src="dist/network/props/cpu.png" alt="Web rack: a white cabinet of blue servers" width="105" />
+  <img src="dist/network/props/gpu.png" alt="AI rack: a purple cabinet with two fans" width="105" />
+  <img src="dist/network/props/cache.png" alt="Cache: a green box of storage drives" width="105" />
+  <img src="dist/network/props/cool.png" alt="Cooling unit with two large fans" width="105" />
+  <img src="dist/network/props/power.png" alt="UPS: a yellow battery cabinet" width="105" />
+</p>
 
-1. Use Patch to connect SW-01 and GPU-01. You can drag or select the two endpoints. Web requests glow blue and inference jobs glow violet.
-2. Finish **First light**, then choose **Run live contracts** or continue with the guided work orders. Both use your existing hall, budget and research.
-3. Inspect a rack or a fiber badge to see its capacity, utilization and queue. Use Trace to follow the most recent request. Switch services on the strip below the hall. Select a hop to inspect it.
-4. Budget for the next spike. Compare capacity in requests per second with demand. Add web and AI replicas or upgrade the saturated component. Patch new equipment into the network. UPS and cooling units need no fiber.
-5. Build independent paths, then start an outage test. If the network goes down, patch around the fault or restore service and retry. Changes to the network carry into the next work order.
+Some of the equipment you place: switch, web rack, AI rack, cache, cooling and backup power.
 
-In guided work orders each service must complete its own share of requests within one second. The five-second rolling window includes late and dropped requests. P95 is the 95th percentile latency of completed requests. Every campaign work order awards a completion star, a latency star for P95 at or below 350 ms and a budget star for keeping the listed reserve. Check the hint for each target. After eight orders, keep the same hall for optional on-call stress tests.
+## Five games
 
-In **Fault hunt**, take over a broken hall with a zero purchasing budget. Three incidents track personal bests in simulation time. Menus and pause stop the clock. On phones, start from Options.
-
-## Live contracts
-
-Open **Live contracts** or press **C** after the first work order. **Build first** keeps the current order on hold and lets you use the hall for production. Return to **Work orders** between shifts. Changing modes clears service queues and resets an unfinished order’s stability timer. The buildings, production line and research stay with you.
-
-- Choose up to three clients. Blue web traffic needs a web rack, violet inference uses an AI rack or a cache with an edge model, and amber renders need an AI rack. Each offer lists its price and target. Web and inference have per-request deadlines. Renders can wait in a backlog until the end.
-- **Rehearse** runs a copy of your actual network, current heat, energy, factory jobs and automation. It forecasts payment, spending and bottlenecks without touching the live save. After edits, rehearse again.
-- Play eight six-second cues followed by two seconds to finish jobs already in flight. Watch for grid limits, ambient heat, surges and equipment outages. Tap a client in the hall to prioritize it, or tap again to restore deadline priority. The arrow marks the current priority.
-- Set the render schedule by cue. **Auto** uses spare capacity, **Hold** saves work, **Steady** follows arrivals and **Burst** tries to catch up. Protecting live traffic can hold renders during a queue spike or brownout.
-- **Live controls** pauses the simulation. Rewind restores equipment, funds, research and traffic together, then pauses for repairs. The active shift saves on reload. Only cues recorded since loading are available to rewind. A settled shift cannot be replayed for another payout.
-- Each successful client pays independently and grants one chip. Win the whole booking for a 10% bonus with two clients or 20% and an extra chip with three. Win 5 and 12 contracts to make rows E and F available for purchase. The Edge cloud route still works.
-
-A perfect booking advances the highest unlocked tier. From tier 3, win two or more clients together. From tier 8, win all three. Tiers 5 through 12 also test the working floor, including balanced uplinks, model production, temperature, average net power, edge inference and traffic spread across rows. Missing a promotion target leaves your client payments intact. Tier 13 rotates harder engineering targets. Pick a lower tier for full-pay practice.
-
-### Automation and investment
-
-**Automation** controls queue priority, factory backpressure, rack clocks, cooling, new connections and automatic booking. Auto-booking repeats your selected workload types on new offers until a client or engineering target fails. The simulation pauses in menus and hidden tabs.
-
-**Buy capacity** is off by default. If enabled, it can buy upgrades, backup power, cooling and copies of a saved pod. It respects your reserve and spends at most 1,000 credits per shift, with five seconds between purchases. Automated purchases use the hall’s normal inventory and undo system. Changing clocks and putting chillers on standby lasts only for the current shift.
-
-**Projects** lets you invest contract income and research chips permanently. Optical backbone unlocks more gateway ports and faster spine links. Liquid cooling lets cooled racks run at full speed in Eco. Pod provisioning unlocks an optional 3,000-credit automation limit and lets the controller open a row when needed for a copied pod. Model foundry doubles production speed on cooled machines.
-
-## Encore
-
-Open **Options → Encore** in Data Center, or [play Encore directly](https://throughput-the-inference-grid.ericrolph.workers.dev/encore/). Keep every caption live while rendering at least 17 clips at Neon Arena or 16 at Midnight Festival. Each show lasts eight cues.
-
-Read the setlist to spot power dips. Preview a second fiber link, run the chiller or change the render batch. Pre-cooling leaves more power for the peak. Try **Set rules** and **Run set** to automate the show. Changing a control pauses playback. Select a past cue to rewind and try a different plan.
-
-Select **Throughput** in the top left to return to your saved hall. Encore runs are temporary. Changing shows or reloading starts a fresh run.
-
-## Research and production
-
-Every completed work order pays two research chips. Select a first project on the results screen or press **R** in the hall. The tree shows the prerequisite for each invention. Reaching a branch milestone for the first time earns a bonus chip. **Keep building** lets the hall run at its current load while you experiment. When you are ready, take the next job for a new budget and a harder target. Existing campaign saves receive chips for completed work orders.
-
-| Start with | Then build | What changes |
+| Game | What you do | Guide |
 | --- | --- | --- |
-| Recorder | Trainer → Registry | Turn service traffic into datasets, models and releases. Ship releases for 60 credits each or keep two for Edge cloud. |
-| Optical spine | Auto patch → Modules | Add ten ports, automatically wire available paths and duplicate switch layouts with their racks, modes and fiber upgrades. |
-| Flywheel | Governor → Heat recovery | Store surplus energy, tune rack speed automatically and recover power from cooled racks under load. |
+| [Data Center](https://throughput-the-inference-grid.ericrolph.workers.dev/) | Build a network, win contracts, automate the hall | [Player's guide](docs/DATA_CENTER.md) |
+| [Encore](https://throughput-the-inference-grid.ericrolph.workers.dev/encore/) | Keep a concert's captions live through a power dip | [Encore](docs/DATA_CENTER.md#encore) |
+| [Orbital Factory](https://throughput-the-inference-grid.ericrolph.workers.dev/factory.html) | Build an automated factory in orbit | [Factory guide](docs/FACTORY.md) |
+| [Orbital Shifts](https://throughput-the-inference-grid.ericrolph.workers.dev/orbital/) | Run a six-contract campaign or a daily challenge | [Orbital guide](docs/ORBITAL.md) |
+| [Unity Classic](https://throughput-the-inference-grid.ericrolph.workers.dev/classic/) | Play the earlier Unity version | |
 
-**First production line.** Connect a recorder to the same switch network as a live web rack. Four successful requests make a dataset. Record four datasets to unlock the trainer. For each model, the trainer uses three datasets and four recent inference results, keeping a dataset in reserve. Two models unlock the registry, which packages pairs of models into releases. The colored batches use real capacity on shared links. Production stops when the hall overloads its power feed.
+**Your progress lives in browser storage.** Clearing site data or using a private window can remove it. The hosted and offline copies save separately. Encore runs are temporary.
 
-**Edge cloud.** Finish all three branches and spend three chips and two releases. Inspect a cache to deploy AI inference alongside web hits. You can then automate release sales and redesign your failover paths around the new processors. Complete 100 AI requests on caches to make rows E and F available for purchase. All six rows together give you 42 bays.
+## Your first shift
 
-## Engineering model
+1. Use **Patch** to connect SW-01 and GPU-01. Drag, or select the two endpoints. Web requests glow blue and inference jobs glow violet.
+2. Finish **First light**. Then choose **Run live contracts**, or carry on with the guided work orders. Both use the same hall, budget and research.
+3. Inspect a rack or a fiber badge to see its capacity, use and queue. **Trace** follows the most recent request.
+4. Before the next spike, add web and AI replicas or upgrade whatever is full. Patch new equipment into the network. UPS and cooling units need no fiber.
+5. Build independent paths, then start an outage test.
 
-- The simulator runs at 20 ticks per second. A request queues at the gateway, each fiber link, each switch and the destination. The route planner estimates delay from the work already queued and the requests still in transit. An outage can drop requests on that path. New requests find surviving paths.
-- Inspect the gateway to change how it selects replicas. Choose least estimated delay, round robin or a preferred primary. A cache can serve repeated web requests. Uncached work still needs a web rack.
-- Normal, Eco and Boost trade throughput against heat and power. Drain stops new assignments. A rack throttles at 83°C. Cooling covers a square around the installed unit. Exceeding power supply slows every active processor.
-- The model uses game-scale workloads, fixed request sizes and simplified power and thermal behavior. It is designed for play.
+Press `?` in the game for help, `Space` to pause and `Ctrl Z` to undo. The [player's guide](docs/DATA_CENTER.md) covers scoring, contracts, automation, research and every control.
 
-| Control | Action |
-| --- | --- |
-| 1–9 | Patch, inspect, install hardware or recycle |
-| Right click, Esc | Inspect equipment, cancel the current tool or open Options |
-| 0 or Ctrl Z | Undo the last edit within a work order |
-| C | Choose contracts, rehearse a shift, set automation, invest or rewind |
-| R | Open the research tree, place unlocked equipment or ship releases |
-| T, Q, H, P | Trace a request, show queues, heat or power |
-| Space, M, ? | Pause, mute or open the guide |
+The model uses game-scale workloads, fixed request sizes and simplified power and thermal behavior. It is designed for play.
 
-Data Center, Fault hunt and the older games save separately in browser storage. The hosted and offline copies have separate storage. Clearing site data or using a private window can remove progress. See the guides for [Orbital Factory](docs/FACTORY.md) and [Orbital Shifts](docs/ORBITAL.md).
+## Run it on your computer
 
-## Run locally
-
-Open `dist/index.html` directly or serve all five games from the repository root.
+Open `dist/index.html` directly, or serve all five games from the repository root:
 
 ```sh
 python -m http.server 8080 --bind 127.0.0.1 --directory dist
 ```
 
-Open [the local game](http://127.0.0.1:8080/). Use Node 24 or newer for single-file offline builds. No package install is required.
+Then open [the local game](http://127.0.0.1:8080/).
+
+To pack a game into one offline file, use Node 24 or newer. There is nothing to install.
 
 ```sh
-# Data Center, Encore and Orbital Factory in one offline file
+# Data Center, Encore and Orbital Factory in one file
 node tools/pack.mjs Throughput.html
 node tools/pack.mjs --factory Throughput-Factory.html
 node tools/pack.mjs --orbital Throughput-Orbital.html
 ```
 
-## Project map
+## Development
 
-| Path | Purpose |
+| What it holds | Path |
 | --- | --- |
-| `dist/encore/` | Concert challenges, scheduling rules, playback and rewind |
-| `dist/network/sim.js`, `incident.js` | Network simulation, workloads, service objectives and recovery puzzles |
-| `dist/index.html`, `dist/network/` | Data hall, interface, input, saves, rendered equipment and adaptive audio |
-| `dist/works/factory.js`, `challenge.js` | Fixed 20 Hz simulation, goals, trade, power and scenario |
-| `dist/works/deck.js` | Canvas renderer, projections and moving cargo |
-| `dist/factory.html`, `dist/works/play.js`, `ui.css` | Controls, interface and browser saves |
-| `dist/works/sound.js` | Synthesized effects and adaptive music |
-| `art/`, `dist/works/props/` | Blender generators and transparent renders |
-| `dist/orbital/` | Orbital Shifts campaign and daily challenge |
-| `unity/`, `dist/classic/` | Unity Classic project and WebGL player |
+| Data Center page, interface, saves, equipment and sound | `dist/index.html`, `dist/network/` |
+| Network simulation and Fault hunt | `dist/network/sim.js`, `incident.js` |
+| Encore | `dist/encore/` |
+| Orbital Factory simulation, goals and trade | `dist/works/factory.js`, `challenge.js` |
+| Orbital Factory page, drawing, controls and sound | `dist/factory.html`, `dist/works/deck.js`, `play.js`, `sound.js` |
+| Orbital Shifts | `dist/orbital/` |
+| Unity Classic project and its web build | `unity/`, `dist/classic/` |
+| Blender generators, and [how to rebuild the art](art/README.md#rebuild-the-renders) | `art/` |
+| Early design documents for the Unity version | [`docs/DESIGN.md`](docs/DESIGN.md), [`docs/DESIGN2.md`](docs/DESIGN2.md) |
 
-## Verify
+### Tests
 
 ```sh
-node --test Tests/contracts.test.cjs Tests/offers.test.cjs Tests/ops.test.cjs Tests/forecast.test.cjs Tests/career-journey.test.cjs Tests/encore.test.cjs Tests/network.test.cjs Tests/research.test.cjs Tests/research-journey.test.cjs Tests/automation.test.cjs Tests/pipeline.test.cjs Tests/incident.test.cjs Tests/factory.test.cjs Tests/challenge.test.cjs Tests/orbit.test.cjs
+node --test "Tests/*.test.cjs"
 dotnet test Tests/SimTests/Throughput.SimTests.csproj --configuration Release
 ```
 
-Browser checks require Python Playwright and Google Chrome. They use fresh contexts and visible controls. All accept an optional game path. All except the incident and Encore tests accept a second argument for the screenshot directory. Network, contract, Encore and Factory checks also accept a hosted URL. Factory checks automatically switch to the factory when launched against the combined offline build.
+The browser checks need Python Playwright and Google Chrome. They use fresh contexts and visible controls. Run any of them by name:
 
 ```sh
-python Tests/contracts_ui.py
-python Tests/encore_ui.py
 python Tests/network_ui.py
-python Tests/research_ui.py
-python Tests/incident_ui.py
-python Tests/factory_ui.py
-python Tests/challenge_ui.py
-python Tests/expansion_ui.py
-python Tests/playthrough.py
 ```
 
-## Rebuild art and deploy
+| What it checks | File in `Tests/` |
+| --- | --- |
+| Data Center | `network_ui.py`, `contracts_ui.py`, `research_ui.py`, `incident_ui.py` |
+| Encore | `encore_ui.py` |
+| Orbital Factory | `factory_ui.py`, `challenge_ui.py`, `expansion_ui.py` |
+| Orbital Shifts | `playthrough.py` |
 
-Use a new background Blender 5.3 process. The factory kit contains a gallery and seven individual scenes. See [art and font credits](art/README.md).
+All of them accept a game path. All except the incident and Encore checks accept a second argument, a folder for screenshots. The network, contract, Encore, factory and challenge checks also accept a hosted URL. The factory checks switch to the factory by themselves when you give them the combined offline file.
 
-```sh
-blender --background --factory-startup --python-exit-code 1 --python art/datacenter.py -- --blend Datacenter.blend
-blender --background --factory-startup --python-exit-code 1 --python art/innovation.py -- --blend Innovation.blend
-blender --background --factory-startup --python-exit-code 1 --python art/works.py -- --blend Works.blend
-blender --background --factory-startup --python-exit-code 1 --python art/hardware.py -- --blend hardware.blend
-blender --background --factory-startup --python-exit-code 1 --python art/shuttle.py
-```
+### Build and deploy
 
-Classic uses Unity 6000.3 LTS with WebGL Build Support. Its build target is isolated under `dist/classic/`.
+Unity Classic uses Unity 6000.3 LTS with WebGL Build Support. Its build replaces only `dist/classic/`.
 
 ```sh
 Unity.exe -batchmode -quit -projectPath unity -executeMethod BuildScript.BuildWebGL
 ```
 
-Pushes to main run the JavaScript and .NET simulation suites before deploying the checked-in `dist/` tree to Cloudflare Workers. Browser checks, Blender renders and Unity builds run separately.
+Pushes to `main` run the JavaScript and .NET simulation tests, then deploy the checked-in `dist/` folder to Cloudflare Workers. Browser checks, Blender renders and Unity builds run separately.
+
+## License and credits
+
+[MIT](LICENSE). Art and font credits are in [art/README.md](art/README.md).

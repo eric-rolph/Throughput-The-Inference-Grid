@@ -1,0 +1,158 @@
+# Data Center
+
+[Play Data Center](https://throughput-the-inference-grid.ericrolph.workers.dev/). New here? Start with [your first shift](../README.md#your-first-shift).
+
+| Looking for | Go to |
+| --- | --- |
+| Stars, latency and outage tests | [Work orders](#work-orders) |
+| Customers, pay and promotion | [Live contracts](#live-contracts) |
+| Rules that run the hall for you | [Automation](#automation) |
+| Permanent upgrades | [Projects](#projects) |
+| Chips, models and releases | [Research and production](#research-and-production) |
+| How requests, heat and power behave | [Engineering model](#engineering-model) |
+| Keys | [Controls](#controls) |
+| The concert game | [Encore](#encore) |
+
+## Work orders
+
+Compare capacity in requests per second with demand. Add replicas or upgrade the saturated component, then patch new equipment into the network. UPS and cooling units need no fiber.
+
+Switch services on the strip below the hall. Select a hop to inspect it.
+
+In guided work orders each service must complete its own share of requests within one second. The five-second rolling window includes late and dropped requests. P95 is the 95th percentile latency of completed requests.
+
+Every campaign work order awards up to three stars:
+
+- one for completion
+- one for P95 at or below 350 ms
+- one for keeping the listed budget reserve
+
+Check the hint for each target. If the network goes down in an outage test, patch around the fault, or restore service and retry. Changes to the network carry into the next work order. After eight orders, keep the same hall for optional on-call stress tests.
+
+**Fault hunt** gives you a broken hall and a zero purchasing budget. Three incidents track personal bests in simulation time. Menus and pause stop the clock. On phones, start from Options.
+
+## Live contracts
+
+Open **Live contracts** or press `C` after the first work order. **Build first** keeps the current order on hold and lets you use the hall for production. Return to **Work orders** between shifts. Changing modes clears service queues and resets an unfinished order's stability timer. The buildings, production line and research stay with you.
+
+### Book a shift
+
+Choose up to three clients. Each offer lists its price and target.
+
+| Client | Needs | Deadline |
+| --- | --- | --- |
+| Web traffic, blue | A web rack | Every request has one |
+| Inference, violet | An AI rack, or a cache with an edge model | Every request has one |
+| Renders, amber | An AI rack | Can wait in a backlog until the end |
+
+**Rehearse** runs a copy of your actual network, current heat, energy, factory jobs and automation. It forecasts payment, spending and bottlenecks without touching the live save. After edits, rehearse again.
+
+### Play a shift
+
+A shift has eight six-second cues, then two seconds to finish jobs already in flight. Watch for grid limits, ambient heat, surges and equipment outages.
+
+- **Prioritize a client.** Tap it in the hall. Tap again to restore deadline priority. The arrow marks the current priority.
+- **Schedule renders by cue.** **Auto** uses spare capacity, **Hold** saves work, **Steady** follows arrivals and **Burst** tries to catch up. Protecting live traffic can hold renders during a queue spike or brownout.
+- **Pause and rewind.** **Live controls** pauses the simulation. Rewind restores equipment, funds, research and traffic together, then pauses for repairs.
+
+The active shift saves on reload, but only cues recorded since loading are available to rewind. A settled shift cannot be replayed for another payout.
+
+### Pay and promotion
+
+- Each successful client pays independently and grants one chip.
+- Win the whole booking for a 10% bonus with two clients, or 20% and an extra chip with three.
+- Win 5 and 12 contracts to make rows E and F available for purchase. The Edge cloud route still works.
+
+A perfect booking advances the highest unlocked tier:
+
+| Tier | What promotion also needs |
+| --- | --- |
+| 3 and up | Win two or more clients together |
+| 5 to 12 | A test of the working floor, such as balanced uplinks, model production, temperature, average net power, edge inference or traffic spread across rows |
+| 8 and up | Win all three clients |
+| 13 | Rotating, harder engineering targets |
+
+Missing a promotion target leaves your client payments intact. Pick a lower tier for full-pay practice.
+
+## Automation
+
+**Automation** controls queue priority, factory backpressure, rack clocks, cooling, new connections and automatic booking. The simulation pauses in menus and hidden tabs.
+
+Auto-booking repeats your selected workload types on new offers until a client or engineering target fails.
+
+**Buy capacity** is off by default. If enabled, it can buy upgrades, backup power, cooling and copies of a saved pod. It respects your reserve and spends at most 1,000 credits per shift, with five seconds between purchases. Automated purchases use the hall's normal inventory and undo system.
+
+Changing clocks and putting chillers on standby lasts only for the current shift.
+
+## Projects
+
+**Projects** lets you invest contract income and research chips permanently.
+
+| Project | What it does |
+| --- | --- |
+| Optical backbone | Adds gateway ports and faster spine links |
+| Liquid cooling | Lets cooled racks run at full speed in Eco |
+| Pod provisioning | Unlocks an optional 3,000-credit automation limit, and lets the controller open a row when needed for a copied pod |
+| Model foundry | Doubles production speed on cooled machines |
+
+## Research and production
+
+Every completed work order pays two research chips. Select a first project on the results screen or press `R` in the hall. The tree shows the prerequisite for each invention. Reaching a branch milestone for the first time earns a bonus chip. Existing campaign saves receive chips for completed work orders.
+
+**Keep building** lets the hall run at its current load while you experiment. When you are ready, take the next job for a new budget and a harder target.
+
+| Start with | Then build | What changes |
+| --- | --- | --- |
+| Recorder | Trainer → Registry | Turn service traffic into datasets, models and releases. Ship releases for 60 credits each or keep two for Edge cloud. |
+| Optical spine | Auto patch → Modules | Add ten ports, automatically wire available paths and duplicate switch layouts with their racks, modes and fiber upgrades. |
+| Flywheel | Governor → Heat recovery | Store surplus energy, tune rack speed automatically and recover power from cooled racks under load. |
+
+### First production line
+
+1. Connect a recorder to the same switch network as a live web rack. Four successful requests make a dataset.
+2. Record four datasets to unlock the trainer. Each model uses three datasets and four recent inference results, and the trainer keeps one dataset in reserve.
+3. Two models unlock the registry, which packages pairs of models into releases.
+
+The colored batches use real capacity on shared links. Production stops when the hall overloads its power feed.
+
+### Edge cloud
+
+Finish all three branches and spend three chips and two releases. Inspect a cache to deploy AI inference alongside web hits. You can then automate release sales and redesign your failover paths around the new processors.
+
+Complete 100 AI requests on caches to make rows E and F available for purchase. All six rows together give you 42 bays.
+
+## Engineering model
+
+- **Requests.** The simulator runs at 20 ticks per second. A request queues at the gateway, each fiber link, each switch and the destination. The route planner estimates delay from the work already queued and the requests still in transit.
+- **Outages.** An outage can drop requests on its path. New requests find surviving paths.
+- **Replicas.** Inspect the gateway to change how it selects them: least estimated delay, round robin or a preferred primary.
+- **Caches.** A cache can serve repeated web requests. Uncached work still needs a web rack.
+- **Modes.** Normal, Eco and Boost trade throughput against heat and power. Drain stops new assignments.
+- **Heat.** A rack throttles at 83°C. Cooling covers a square around the installed unit.
+- **Power.** Exceeding the supply slows every active processor.
+
+The model uses game-scale workloads, fixed request sizes and simplified power and thermal behavior. It is designed for play.
+
+## Controls
+
+| Action | Control |
+| --- | --- |
+| Patch, inspect, install hardware or recycle | 1–9 |
+| Inspect equipment, cancel the current tool or open Options | Right click, Esc |
+| Undo the last edit within a work order | 0 or Ctrl Z |
+| Choose contracts, rehearse a shift, set automation, invest or rewind | C |
+| Open the research tree, place unlocked equipment or ship releases | R |
+| Trace a request, show queues, heat or power | T, Q, H, P |
+| Pause, mute or open the guide | Space, M, ? |
+
+Data Center, Fault hunt and the older games save separately in browser storage. The hosted and offline copies have separate storage. Clearing site data or using a private window can remove progress.
+
+## Encore
+
+Open **Options → Encore** in Data Center, or [play Encore directly](https://throughput-the-inference-grid.ericrolph.workers.dev/encore/). Keep every caption live while rendering at least 17 clips at Neon Arena or 16 at Midnight Festival. Each show lasts eight cues.
+
+- Read the setlist to spot power dips. Preview a second fiber link, run the chiller or change the render batch. Pre-cooling leaves more power for the peak.
+- Try **Set rules** and **Run set** to automate the show. Changing a control pauses playback.
+- Select a past cue to rewind and try a different plan.
+
+Select **Throughput** in the top left to return to your saved hall. Encore runs are temporary. Changing shows or reloading starts a fresh run.
