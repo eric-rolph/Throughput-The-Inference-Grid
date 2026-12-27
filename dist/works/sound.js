@@ -1,4 +1,4 @@
-// "Transfer Window" — a score for a factory in 12/8. Everything is synthesized locally.
+// "Transfer Window" — a score for a factory in 12/8. The score is synthesized under optional contact sounds.
 (() => {
   'use strict';
   const tick = 60 / 88 / 3;
@@ -30,6 +30,7 @@
   ];
   const cooldown = { belt: 0.068, connect: 0.29, error: 0.26, delete: 0.08, milestone: 0.5, win: 2.8 };
 
+  const accents = { connect: 'link', delete: 'unlink', ship: 'deliver', expand: 'install' };
   window.FactoryAudio = class FactoryAudio {
     constructor() {
       this.music = 0.55;
@@ -92,6 +93,7 @@
       this.sfx = c.createGain();
       this.sfx.gain.value = this.effects;
       this.sfx.connect(master);
+      if (window.GridFoley && this.effects) this.foley = new window.GridFoley(this.ctx, this.sfx);
       this.mixBus = c.createGain();
       this.mixBus.gain.value = this.music * (this.paused ? 0.25 : 1);
       this.mixBus.connect(master);
@@ -134,6 +136,8 @@
     setMix(music, effects) {
       this.music = unit(music);
       this.effects = unit(effects);
+      if (!this.effects) this.foley?.stop();
+      else if (this.sfx && window.GridFoley) this.foley ??= new window.GridFoley(this.ctx, this.sfx);
       this.mix();
     }
 
@@ -282,6 +286,7 @@
       if (name === 'ship' && (this.paused || t - this.last.ship < 1 + 2.6 * this.energy)) return;
       this.last[name] = t;
       const side = Number.isFinite(pan) ? pan * 0.73 : 0;
+      this.foley?.play(accents[name] || name, 1, side);
       const hit = (wave, f, gain, length, end = f, delay = 0, attack) =>
         this.voice(this.sfx, t + delay, wave, f, gain, length, side, end, attack);
       const ring = (notes, gain, length, spacing = 0.078, delay = 0) =>

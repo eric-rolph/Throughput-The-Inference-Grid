@@ -1,4 +1,4 @@
-// Original score and foley for Throughput. No samples, downloads or autoplay.
+// Original score for Throughput with optional switch and relay recordings.
 (() => {
   'use strict';
   const beat = 60 / 94;
@@ -51,6 +51,7 @@
   ];
   const cooldown = { trip: 0.6, alert: 1.2, reward: 0.25, online: 0.18, error: 0.22 };
 
+  const accents = { click: 'switch', place: 'install', online: 'link', sell: 'unlink', trip: 'warning', upgrade: 'research' };
   window.GridAudio = class GridAudio {
     constructor() {
       this.music = 0.55;
@@ -112,6 +113,7 @@
       this.sfx = c.createGain();
       this.musicBus = c.createGain();
       this.sfx.connect(master);
+      if (window.GridFoley && this.effects) this.foley = new window.GridFoley(this.ctx, this.sfx);
       this.musicBus.connect(master);
       this.tone = c.createBiquadFilter();
       this.tone.Q.value = -3;
@@ -155,6 +157,8 @@
     setMix(musicVolume, sfxVolume) {
       this.music = limit(musicVolume, this.music);
       this.effects = limit(sfxVolume, this.effects);
+      if (!this.effects) this.foley?.stop();
+      else if (this.sfx && window.GridFoley) this.foley ??= new window.GridFoley(this.ctx, this.sfx);
       this.mix();
     }
 
@@ -307,6 +311,7 @@
       const t = this.ctx.currentTime + 0.005;
       if (t - this.last[name] < (cooldown[name] || 0.045)) return;
       this.last[name] = t;
+      this.foley?.play(accents[name] || name, 1, pan * 0.77);
       const sound = (wave, freq, level, length, end = freq, delay = 0, attack) =>
         this.voice(this.sfx, t + delay, wave, freq, level, length, pan * 0.77, end, attack);
       const bells = (notes, spacing = 0.07, length = 0.6, gain = 0.14) =>
