@@ -107,6 +107,7 @@
     ],
   ];
 
+  const accents = { upgrade: 'research' };
   window.NetworkAudio = class NetworkAudio {
     constructor() {
       this.music = 0.55;
@@ -170,6 +171,7 @@
         return node;
       };
       this.fx = gain(master, this.effects);
+      if (window.GridFoley && this.effects) this.foley = new window.GridFoley(this.ctx, this.fx);
       this.fan = gain(this.fx, 0);
       this.musicBus = gain(master, this.paused ? 0 : this.music);
       this.duck = gain(this.musicBus);
@@ -225,6 +227,8 @@
     setMix(music, effects) {
       this.music = unit(music);
       this.effects = unit(effects);
+      if (!this.effects) this.foley?.stop();
+      else if (this.fx && window.GridFoley) this.foley ??= new window.GridFoley(this.ctx, this.fx);
       this.mix();
     }
 
@@ -408,6 +412,7 @@
       if (t - this.last[kind] < gap || (kind === 'deliver' && this.paused)) return;
       this.last[kind] = t;
       const side = Number.isFinite(pan) ? pan * 0.73 : 0;
+      this.foley?.play(accents[kind] || kind, 1, side);
       const hit = (wave, f, gain, len, delay = 0, opts) =>
         this.voice(this.fx, t + delay, wave, f, gain, len, side, opts);
       const run = (notes, gap, gain, len, delay = 0) =>
