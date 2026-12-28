@@ -410,6 +410,8 @@
       const t = this.ctx.currentTime + 0.005;
       const gap = kind === 'deliver' ? 0.59 + this.drive * 0.98 : lockout[kind] || 0.047;
       if (t - this.last[kind] < gap || (kind === 'deliver' && this.paused)) return;
+      const rapidLink = kind === 'link' && t - this.last.link < 0.56;
+      const rapidUnlink = kind === 'unlink' && t - this.last.unlink < 0.56;
       this.last[kind] = t;
       const side = Number.isFinite(pan) ? pan * 0.73 : 0;
       this.foley?.play(accents[kind] || kind, 1, side);
@@ -438,13 +440,14 @@
           run([67, 72], 0.044, 0.087, 0.178);
           break;
         case 'link':
-          snap(1.22);
+          snap(rapidLink ? 0.73 : 1.22);
+          if (rapidLink) break;
           hit(this.pulse, 142, 0.143, 0.225, 0.019, { to: 261, glide: 0.083 });
           run([60, 67, 74], 0.049, 0.115, 0.31, 0.047);
           break;
         case 'unlink':
           hit('air', 1820, 0.148, 0.21, 0, { to: 630 });
-          run([70, 65, 60], 0.05, 0.089, 0.243);
+          if (!rapidUnlink) run([70, 65, 60], 0.05, 0.089, 0.243);
           break;
         case 'install':
           hit(this.bass, 165, 0.278, 0.39, 0, { to: 64, glide: 0.097 });
@@ -458,6 +461,7 @@
           run([60, 63, 67, 72, 79], 0.073, 0.105, 0.62);
           break;
         case 'warning':
+          hit('air', 1540, 0.09, 0.062, 0, { to: 520 });
           for (const delay of [0, 0.219]) {
             hit(this.pulse, 233, 0.151, 0.264, delay, { to: 207, glide: 0.13, body: 0.32 });
             hit('sine', 349, 0.062, 0.225, delay);
