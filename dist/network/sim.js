@@ -5,6 +5,7 @@ const Network = (() => {
   const hz = 20,
     cols = 7;
   const cjs = typeof module !== 'undefined' && module.exports;
+  const surge = () => (cjs ? require('./surge.js') : Surge);
   const tech = () => (cjs ? require('./research.js') : Research);
   const market = () => (cjs ? require('./contracts.js') : Contracts);
   const plant = () => (cjs ? require('./pipeline.js') : Pipeline);
@@ -215,7 +216,9 @@ const Network = (() => {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const compute = (n) => ['cpu', 'gpu', 'cache'].includes(n.type);
   const price = (n) =>
-    n.type === 'fiber' ? 90 * n.level : Math.max(100, Math.ceil((kit[n.type].cost * 0.6) / 10) * 10) * n.level;
+    n.type === 'fiber'
+      ? 90 * n.level
+      : Math.max(100, Math.ceil((kit[n.type].cost * 0.6) / 10) * 10) * n.level;
   const copy = (v) => JSON.parse(JSON.stringify(v));
   function create(type, x, y, uid, number) {
     return {
@@ -290,6 +293,7 @@ const Network = (() => {
       return fiber(a, b);
     }
     get m() {
+      if (this.s.surge) return surge().mission(this.s.surge);
       if (Number.isInteger(this.s.incident)) return incident(this.s.incident);
       if (this.s.career.engaged) return market().mission(this);
       return mission(this.s.stage);
@@ -313,6 +317,7 @@ const Network = (() => {
       return this.s.trial !== null;
     }
     get target() {
+      if (this.s.surge) return surge().target;
       return this.s.stage === 0 ? 95 : 97;
     }
     get ingress() {
@@ -326,7 +331,9 @@ const Network = (() => {
     }
     get supply() {
       const power =
-        14 + this.nodes.filter((n) => n.type === 'power' && !n.off).reduce((a, n) => a + n.level * 16, 0);
+        14 +
+        (this.s.surge?.mods.includes('grid') ? 12 : 0) +
+        this.nodes.filter((n) => n.type === 'power' && !n.off).reduce((a, n) => a + n.level * 16, 0);
       return Math.min(power, this.s.career.active?.limit ?? Infinity);
     }
     get factor() {
@@ -369,13 +376,14 @@ const Network = (() => {
     }
     rate(n) {
       if (this.disabled(n)) return 0;
+      const boost = this.s.surge ? surge().multiplier(this.s.surge, n.type) : 1;
       const projects = this.s.career.projects;
       if (n.type === 'fiber') {
         const trunk =
           projects.includes('backbone') && (this.by(n.a)?.type === 'relay' || this.by(n.b)?.type === 'relay');
-        return [0, 8, 20, 48][n.level] * (trunk ? 1.25 : 1);
+        return boost * [0, 8, 20, 48][n.level] * (trunk ? 1.25 : 1);
       }
-      const base = (kit[n.type].rate || 0) * [0, 1, 2, 3.5][n.level];
+      const base = boost * (kit[n.type].rate || 0) * [0, 1, 2, 3.5][n.level];
       return (
         base *
         (mode(n) === 'boost'
@@ -428,7 +436,11 @@ const Network = (() => {
       const edit = this.edits.pop();
       if (!edit) return this.fail('No changes to undo.');
       const parts = edit.design.map((n) => ({
-        ...{ tokens: 0, used: 0, load: 0, temp: 34, queue: [] },
+        tokens: 0,
+        used: 0,
+        load: 0,
+        queue: [],
+        ...(n.type === 'fiber' ? {} : { temp: 34 }),
         ...this.by(n.uid),
         ...n,
       }));
@@ -461,7 +473,8 @@ const Network = (() => {
         return this.fail('Need ' + (cost - this.s.cash) + ' more credits. Recycle unused gear.');
       this.saveEdit();
       const num =
-        Math.max(0, ...this.nodes.filter((n) => n.type === type).map((n) => Number(n.name.split('-')[1]))) + 1;
+        Math.max(0, ...this.nodes.filter((n) => n.type === type).map((n) => Number(n.name.split('-')[1]))) +
+        1;
       const n = create(type, x, y, this.s.next++, num);
       this.nodes.push(n);
       this.s.cash -= cost;
@@ -469,6 +482,22 @@ const Network = (() => {
         'install',
         n.name + (kit[type].ports ? ' installed · Patch it to a switch' : ' online'),
       );
+    }
+    move(uid, x, y) {
+      const n = this.by(uid);
+      if (
+        !n ||
+        n.type === 'fiber' ||
+        n.type === 'edge' ||
+        uid === this.s.trial ||
+        Number.isInteger(this.s.incident)
+      )
+        return this.fail('This device must stay in place.');
+      if (![x, y].every(Number.isInteger) || x < 0 || x >= cols || y < 0 || y >= this.s.rows || this.at(x, y))
+        return this.fail('Choose an empty bay.');
+      this.saveEdit();
+      Object.assign(n, { x, y });
+      return this.change('install', n.name + ' moved to ' + 'ABCDEF'[y] + (x + 1));
     }
     get expansion() {
       const rows = this.s.rows;
@@ -649,6 +678,7 @@ const Network = (() => {
       if (p.production) return plant().finished(this, p, ok);
       const latency = (this.s.time - p.born + 1) * 50;
       const good = p.client ? market().finish(this, p, ok, latency) : ok && latency <= 1000;
+      if (good && this.s.surge) this.s.surge.ok[p.k]++;
       if (good) {
         this.s.total++;
         if (this.has('cloud') && p.k === 1 && this.by(p.path.at(-1))?.type === 'cache') {
@@ -664,6 +694,7 @@ const Network = (() => {
     }
     arrive(k, client) {
       const s = this.s;
+      if (s.surge) s.surge.sent[k]++;
       const repeat =
         k === 0 &&
         (client ? (s.serial++ * 37) % 100 < client.repeat * 100 : s.serial++ % 10 < (s.stage >= 4 ? 7 : 3));
@@ -760,7 +791,7 @@ const Network = (() => {
         if (s.history.length > 36) s.history.shift();
         s.best = Math.max(s.best, Math.round(a.rate[0] + a.rate[1]));
       }
-      if (s.ready || s.career.engaged) return;
+      if (s.ready || s.career.engaged || s.surge) return;
       if (a.good && a.extra) s.hold += 0.25;
       else s.hold = 0;
       if (s.hold >= this.need) {
@@ -807,6 +838,7 @@ const Network = (() => {
     step() {
       const s = this.s;
       if (s.ready && !s.freeBuild) return;
+      if (s.surge && s.surge.state !== 'live') return;
       if (s.career.active) market().before(this);
       s.time++;
       s.elapsed++;
@@ -852,7 +884,9 @@ const Network = (() => {
           n.load = rate ? Math.min(1, n.used / rate) : 0;
           n.used = 0;
           if (compute(n)) {
-            const ambient = s.career.active ? 32 + s.career.active.heat : s.stage < 3 ? 28 : 40;
+            const ambient =
+              (s.career.active ? 32 + s.career.active.heat : s.stage < 3 ? 28 : 40) -
+              (s.surge?.mods.includes('frost') ? 18 : 0);
             const heat =
               (n.off ? 0 : n.load) *
               (s.career.active ? 54 : s.stage < 3 ? 42 : 59) *
@@ -866,6 +900,7 @@ const Network = (() => {
       if (!Number.isInteger(s.incident) && s.research.unlocked.length) tech().step(this);
       if (s.time % 5 === 0) this.progress();
       if (s.career.active) market().after(this);
+      if (s.surge) surge().after(this);
     }
     diagnosis(n) {
       if (this.s.trial === n.uid) return ['Outage', 'This device is offline for the drill. Route around it.'];
@@ -879,7 +914,8 @@ const Network = (() => {
       if (n.type !== 'fiber' && !this.connected.has(n.uid))
         return ['Unlinked', 'Patch this device to a live switch.'];
       if (n.temp >= 83) return ['Throttled', 'Heat cuts this rack’s speed. Add cooling within two bays.'];
-      if (this.factor < 1) return ['Low power', 'Switch a rack to Eco or install a UPS to restore full speed.'];
+      if (this.factor < 1)
+        return ['Low power', 'Switch a rack to Eco or install a UPS to restore full speed.'];
       if (n.queue.length >= 3 || (n.load >= 0.99 && n.queue.length))
         return [
           'Saturated',

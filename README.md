@@ -15,6 +15,8 @@ Build a data center in your browser: patch the fiber, sign customers and keep ev
 
 Some of the equipment you place: switch, web rack, AI rack, cache, cooling and backup power.
 
+**[Surge](docs/DATA_CENTER.md#surge)** is a six-wave challenge in Data Center. Select the pulse icon or press `S`. Pick upgrades between waves, time your Overdrive and try the daily traffic mix.
+
 ## Five games
 
 | Game | What you do | Guide |
@@ -87,7 +89,7 @@ python Tests/network_ui.py
 
 | What it checks | File in `Tests/` |
 | --- | --- |
-| Data Center | `network_ui.py`, `contracts_ui.py`, `research_ui.py`, `incident_ui.py` |
+| Data Center | `network_ui.py`, `contracts_ui.py`, `research_ui.py`, `incident_ui.py`, `surge_ui.py` |
 | Encore | `encore_ui.py` |
 | Orbital Factory | `factory_ui.py`, `challenge_ui.py`, `expansion_ui.py` |
 | Orbital Shifts | `playthrough.py` |

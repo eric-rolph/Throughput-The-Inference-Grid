@@ -324,3 +324,28 @@ test('latency and reserve each earn a separate star', () => {
     assert.equal(medals({ stage, cash: cash - 1, p95: 400 }), 1);
   }
 });
+
+test('moving live racks preserves packets, upgrades, heat and fiber through undo', () => {
+  const w = new Lab();
+  patch(w, 2, 4);
+  upgrade(w, 4);
+  run(w, 1);
+  const { cash } = w.s;
+  const gpu = snapshot(w).nodes.find((n) => n.uid === 4);
+  const wires = snapshot(w).links;
+  assert.equal(w.move(4, 0, 1), false);
+  assert.equal(w.move(1, 0, 0), false);
+  assert.equal(w.move('2-4', 0, 0), false);
+  assert.equal(w.move(4, 4, 2), true);
+  assert.deepEqual(
+    snapshot(w).nodes.find((n) => n.uid === 4),
+    { ...gpu, x: 4 },
+  );
+  assert.equal(w.s.cash, cash);
+  assert.ok(w.undo());
+  assert.deepEqual(
+    snapshot(w).nodes.find((n) => n.uid === 4),
+    gpu,
+  );
+  assert.deepEqual(snapshot(w).links, wires);
+});

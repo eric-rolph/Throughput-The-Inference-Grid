@@ -4,6 +4,7 @@
 
 | Looking for | Go to |
 | --- | --- |
+| Daily challenge and six-wave runs | [Surge](#surge) |
 | Stars, latency and outage tests | [Work orders](#work-orders) |
 | Customers, pay and promotion | [Live contracts](#live-contracts) |
 | Rules that run the hall for you | [Automation](#automation) |
@@ -13,7 +14,21 @@
 | Keys | [Controls](#controls) |
 | The concert game | [Encore](#encore) |
 
+## Surge
+
+Select the pulse icon in the top bar or press `S`. Classic has a fixed traffic plan. The daily challenge changes the mix and peak timing at midnight UTC. A saved run keeps its original date. Starting another run replaces your current Surge attempt. Your campaign and Fault hunt saves are separate.
+
+- Build while the clock is stopped. The three blocks show web and AI demand per second. Orange marks the peak. Late waves run hotter, so leave room for cooling.
+- Start the wave to handle 15 seconds of arrivals, then one second for the last packets. At least 90% of **each** service must finish within one second. You can still pause, build and repair.
+- Tap **Overdrive** or press `B` for 60% more link and processing capacity for five seconds, once per wave. Long pulse extends this to nine seconds.
+- Pick an upgrade after each successful wave. Credits and equipment carry over. A fuse lets you rebuild and retry a failed wave. Run out of fuses and the next failure ends your run.
+- Each clear earns 1,000 points plus one per on-time request. Perfect service adds 500. Saving Overdrive adds another 100. Personal bests stay in your browser.
+
 ## Work orders
+
+**Dry run** (`F`) tests a copy of the hall. It simulates the current order for up to 18 seconds, including an outage when the network is ready. Free build tests the next order. In Surge it runs the whole wave without Overdrive. Select a queue in the report to inspect its rack or fiber.
+
+**Move** equipment by dragging with Inspect or choosing Move in the device panel and picking a vacant bay. Connections, upgrades and queued work travel with it. Check cooling coverage after a move. The gateway, failed equipment and Fault hunt layouts stay fixed.
 
 Compare capacity in requests per second with demand. Add replicas or upgrade the saturated component, then patch new equipment into the network. UPS and cooling units need no fiber.
 
@@ -142,6 +157,7 @@ The model uses game-scale workloads, fixed request sizes and simplified power an
 | Undo the last edit within a work order | 0 or Ctrl Z |
 | Choose contracts, rehearse a shift, set automation, invest or rewind | C |
 | Open the research tree, place unlocked equipment or ship releases | R |
+| Surge menu, Overdrive, Dry run | S, B, F |
 | Trace a request, show queues, heat or power | T, Q, H, P |
 | Pause, mute or open the guide | Space, M, ? |
 

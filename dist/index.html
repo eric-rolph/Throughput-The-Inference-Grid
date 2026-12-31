@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="network/ui.css">
 <link rel="stylesheet" href="network/research.css">
 <link rel="stylesheet" href="network/contracts.css">
+<link rel="stylesheet" href="network/surge.css">
 </head>
 <body>
 <header>
@@ -23,6 +24,7 @@
     <button data-speed="0" aria-label="Pause or resume" title="Pause · Space" data-icon="pause"></button>
     <button data-speed="1">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button>
   </div>
+  <button id="surgeButton" data-action="surge" title="Surge · Six waves · S"><i data-icon="surge"></i>Surge</button>
   <div class="aux">
     <button data-action="sound" id="sound" title="Audio · M" aria-label="Sound"></button>
     <button data-icon="help" data-action="guide" title="Guide · ?" aria-label="Guide"></button>
@@ -63,6 +65,7 @@
       </div>
       <p class="lastOp" id="opAction"></p>
     </section>
+    <section id="wave" hidden aria-label="Surge"></section>
     <section id="ticket">
       <div class="eyeline"><span id="jobNo"></span><button data-action="plan" aria-label="Mission details" data-icon="next"></button></div>
       <h1 id="job"></h1>
@@ -72,6 +75,7 @@
       <div class="track"><i id="streak"></i></div>
       <button class="cta" data-action="test" id="test" hidden></button>
       <div id="advanceBuild" hidden></div>
+      <button id="dryRun" data-action="forecast" title="Test a copy of the hall · F"><i data-icon="pulse"></i>Dry run</button>
       <button id="hintButton" data-action="plan"><i data-icon="hint"></i>Get a hint</button>
       <button data-action="contracts" id="contracts" title="Contracts · C" hidden><i data-icon="pulse"></i> Live contracts <i data-icon="next"></i></button>
     </section>
@@ -103,6 +107,9 @@
 <script src="network/contracts.js"></script>
 <script src="network/forecast.js"></script>
 <script src="network/contracts-ui.js"></script>
+<script src="network/surge.js"></script>
+<script src="network/preflight.js"></script>
+<script src="network/surge-ui.js"></script>
 <script src="network/game.js"></script>
 </body>
 </html>

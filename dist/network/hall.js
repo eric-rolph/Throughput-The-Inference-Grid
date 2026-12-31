@@ -96,6 +96,13 @@ const Hall = (() => {
       this.bounds = {};
       this.hover = null;
       this.dragAt = null;
+      this.sprites = {};
+      this.flashes = [];
+      for (const type of Object.keys(kit)) {
+        const img = new Image();
+        img.src = game.src(type);
+        this.sprites[type] = img;
+      }
       this.resize();
     }
     get w() {
@@ -123,6 +130,7 @@ const Hall = (() => {
       this.sz = Math.min(this.cw * 1.04, this.ch * 0.88, 167);
       this.px = (w - this.cw * cols) / 2;
       this.py = (h - this.ch * this.w.s.rows) / 2;
+      this.flashes.length = 0;
       this.drawRoom();
       this.layout();
     }
@@ -177,7 +185,8 @@ const Hall = (() => {
         }
         for (let t = y; t < h - y - 1; t += b) {
           rect(c, x - 17 * m, t + 2, 16 * m, b - 4, 3, '#334657', '#091723', 2 * m);
-          for (let j = 0; j < 11; j++) rect(c, x - 14 * m, t + ((j + 1) * b) / 13, 9 * m, 3 * m, 0, '#131f29');
+          for (let j = 0; j < 11; j++)
+            rect(c, x - 14 * m, t + ((j + 1) * b) / 13, 9 * m, 3 * m, 0, '#131f29');
         }
         c.restore();
       }
@@ -235,10 +244,22 @@ const Hall = (() => {
           rect(c, tx - 4 * m, ty - 4 * m, 8 * m, 8 * m, 2, '#362e28', '#f7ad75');
         }
       const glow = c.createRadialGradient(w * 0.5, h * 0.35, 0, w * 0.5, h * 0.45, w * 0.72);
-      glow.addColorStop(0, '#91c6fe14');
-      glow.addColorStop(1, '#05162661');
+      glow.addColorStop(0, '#80c6ff16');
+      glow.addColorStop(1, '#04142688');
       c.fillStyle = glow;
       c.fillRect(0, 0, w, h);
+      // Aisle lamps cast light in from the upper and lower service trays.
+      for (let i = 0; i < cols; i++) {
+        for (const edge of [y, h - y]) {
+          const mid = x + (i + 0.5) * a,
+            top = edge === y;
+          const lamp = c.createRadialGradient(mid, edge, 0, mid, edge, a * 0.75);
+          lamp.addColorStop(0, '#69dfff26');
+          lamp.addColorStop(1, '#3bafff00');
+          rect(c, mid - a * 0.75, edge - a * 0.75, a * 1.5, a * 1.5, 0, lamp);
+          rect(c, mid - a * 0.19, edge + (top ? -10 : 8) * m, a * 0.38, 2 * m, 1, '#8bdaf6');
+        }
+      }
     }
     // Try both cable directions through every aisle. Prefer bends that stay
     // clear of existing equipment and avoid sharing a trunk with another fiber.
@@ -345,6 +366,7 @@ const Hall = (() => {
       const starter = !w.s.ready && !w.s.stage && !w.connected.has(4) && w.by(2) && w.by(4);
       for (const { n, el } of this.slots) {
         if (!n) continue;
+        el.classList.toggle('moving', n.uid === g.moving);
         const tag = el.querySelector('.tag'),
           [state] = w.diagnosis(n);
         el.classList.toggle('chosen', n.uid === g.selected || n.uid === g.origin);
@@ -356,17 +378,29 @@ const Hall = (() => {
           'cue',
           !!starter && n.uid === (g.origin === 2 ? 4 : g.origin === 4 ? 2 : 2) && g.tool === 'patch',
         );
+        if (
+          starter &&
+          g.tool === 'patch' &&
+          [2, 4].includes(n.uid) &&
+          (!g.origin || [2, 4].includes(g.origin))
+        ) {
+          el.dataset.step = n.uid === g.origin ? '✓' : g.origin || n.uid === 4 ? '2' : '1';
+        } else delete el.dataset.step;
         el.querySelector('em').textContent = n.level > 1 ? ' ' + ['', 'I', 'II', 'III'][n.level] : '';
         el.style.setProperty(
           '--led',
           w.disabled(n) || state === 'Unlinked' ? red : n.queue.length >= 3 || n.temp >= 80 ? gold : green,
         );
+        el.classList.toggle('trouble', n.uid === g.issue && !starter && !g.trace);
         const crafting = ['capture', 'trainer', 'registry'].includes(n.type);
         const ready = crafting && ['Recording', 'Training', 'Publishing'].includes(state);
         const level =
           n.type === 'battery'
             ? w.s.research.energy /
-              Math.max(1, 80 * w.nodes.reduce((a, v) => a + (v.type === 'battery' && !v.off ? v.level : 0), 0))
+              Math.max(
+                1,
+                80 * w.nodes.reduce((a, v) => a + (v.type === 'battery' && !v.off ? v.level : 0), 0),
+              )
             : crafting
               ? Pipeline.progress(w, n)
               : n.load;
@@ -423,9 +457,13 @@ const Hall = (() => {
             : Math.round(w.rate(l)) + '/s';
         el.classList.toggle('warn', w.disabled(l) || l.queue.length > 1 || l.load >= 0.98);
         el.classList.toggle('chosen', l.uid === g.selected);
+        el.classList.toggle('trouble', l.uid === g.issue && !g.trace);
         el.classList.toggle('dim', !!g.trace && !g.trace.path.includes(l.uid));
         el.hidden = this.sz < 80 && g.overlay !== 'load';
       }
+    }
+    flash(kind, uid) {
+      if (!this.g.reduced) this.flashes.push({ kind, uid, t: performance.now() });
     }
     hit(p) {
       for (const [uid, r] of [...this.wires].reverse())
@@ -440,10 +478,16 @@ const Hall = (() => {
         m = clamp(s / 118, 0.47, 1.1),
         start = w.by(g.origin);
       c.drawImage(this.back, 0, 0, this.width, this.height);
+      const moving = w.by(g.moving);
+      const place = moving?.type || g.tool;
       const slot = this.hover,
         pod = g.tool === 'paste' && slot ? Automation.preview(w, slot.x, slot.y) : null,
         highlight =
-          g.tool === 'cool' && slot ? slot : w.by(g.selected)?.type === 'cool' ? w.by(g.selected) : null;
+          place === 'cool' && slot
+            ? { ...slot, level: moving?.level || 1 }
+            : w.by(g.selected)?.type === 'cool'
+              ? w.by(g.selected)
+              : null;
       for (const { n, i: x, j: y } of this.slots) {
         const pt = this.pos({ x, y }),
           a = this.cw * 0.93,
@@ -451,7 +495,38 @@ const Hall = (() => {
         const near =
           highlight &&
           Math.max(Math.abs(x - highlight.x), Math.abs(y - highlight.y)) <= (highlight.level || 1) + 1;
-        const hovering = !n && slot && slot.x === x && slot.y === y && kit[g.tool];
+        const hovering = !n && slot && slot.x === x && slot.y === y && kit[place];
+        if (n && !g.trace) {
+          const heat = g.overlay === 'heat' && compute(n);
+          const load = g.overlay === 'load' && kit[n.type].ports;
+          const power = g.overlay === 'power';
+          if (heat || load || power) {
+            const value = heat ? (n.temp - 32) / 52 : load ? n.load : w.draw(n) / 10;
+            const tone = w.disabled(n)
+              ? '#859cb0'
+              : power && n.type === 'power'
+                ? green
+                : value >= 0.82
+                  ? red
+                  : value >= 0.58
+                    ? gold
+                    : '#46cdfd';
+            rect(c, pt.x - a / 2, pt.y - b / 2, a, b, 6, tone + '40', tone + 'bc', 2 * m);
+          } else if (!w.disabled(n) && w.connected.has(n.uid)) {
+            const tone = g.lab.s.surge?.burn
+              ? green
+              : n.type === 'gpu'
+                ? colors[1]
+                : n.type === 'cache'
+                  ? '#9aff67'
+                  : colors[0];
+            const pool = c.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, s * 0.8);
+            pool.addColorStop(0, tone + '73');
+            pool.addColorStop(1, tone + '00');
+            c.fillStyle = pool;
+            c.fillRect(pt.x - s * 0.8, pt.y - s * 0.8, s * 1.6, s * 1.6);
+          }
+        }
         if (pod?.cells.some((part) => part.x === x && part.y === y)) {
           rect(
             c,
@@ -499,7 +574,18 @@ const Hall = (() => {
         const l = w.by(uid),
           over = l.queue.length >= 3,
           down = w.disabled(l),
-          color = uid === g.selected ? gold : down ? red : over ? gold : '#41b5df';
+          color =
+            uid === g.selected
+              ? gold
+              : down
+                ? red
+                : over
+                  ? gold
+                  : w.s.surge?.burn
+                    ? green
+                    : [l.a, l.b].some((v) => w.by(v).type === 'gpu')
+                      ? '#b991ff'
+                      : '#41b5df';
         const traced = g.trace && g.trace.path.includes(uid);
         c.globalAlpha = g.trace && !traced ? 0.24 : 1;
         stroke(c, r.path, '#0e1b28', 13 * m, s * 0.18);
@@ -510,8 +596,41 @@ const Hall = (() => {
         c.setLineDash([]);
         c.globalAlpha = 1;
       }
+      if (slot && !slot.uid && kit[place]) {
+        const img = this.sprites[place],
+          p = this.pos(slot);
+        if (img.naturalHeight) {
+          const height = s * 0.98,
+            width = (height * img.naturalWidth) / img.naturalHeight;
+          c.globalAlpha = moving || w.s.cash >= kit[place].cost ? 0.78 : 0.38;
+          c.drawImage(img, p.x - width / 2, p.y - height * 0.58, width, height);
+          c.globalAlpha = 1;
+        }
+      }
+      if (!g.reduced && this.flashes.length) {
+        this.flashes = this.flashes.filter((f) => now - f.t < 620);
+        for (const f of this.flashes) {
+          const n = w.by(f.uid);
+          if (!n) continue;
+          const t = clamp((now - f.t) / 620, 0, 1);
+          c.globalAlpha = (1 - t) ** 2;
+          if (n.type === 'fiber') {
+            const r = this.wires.get(n.uid);
+            if (r) stroke(c, r.path, green, (10 + 12 * t) * m, s * 0.18);
+          } else {
+            const p = this.pos(n);
+            c.beginPath();
+            c.arc(p.x, p.y, s * (0.32 + t * 0.64), 0, Math.PI * 2);
+            c.strokeStyle = f.kind === 'upgrade' ? gold : green;
+            c.lineWidth = 5 * m;
+            c.stroke();
+          }
+          c.globalAlpha = 1;
+        }
+      }
       const ghost =
-        start || (!g.trace && g.tool === 'patch' && !w.s.ready && !w.s.stage && !w.connected.has(4) && w.by(2));
+        start ||
+        (!g.trace && g.tool === 'patch' && !w.s.ready && !w.s.stage && !w.connected.has(4) && w.by(2));
       if (ghost) {
         let target = start && this.dragAt ? this.dragAt : null;
         if (!target && slot && slot !== ghost && start && slot.uid && !w.patchError(start.uid, slot.uid))
@@ -534,6 +653,19 @@ const Hall = (() => {
           c.lineDashOffset = g.reduced ? 0 : -now * 0.03;
           stroke(c, path, '#ffc177', 3.6 * m, s * 0.18);
           c.setLineDash([]);
+          c.lineDashOffset = 0;
+          if (!this.dragAt && !slot?.uid) {
+            const dir = Math.sign(target.x - p.x),
+              towards = dir || 1;
+            const xx = target.x - towards * s * 0.69;
+            if (dir && Math.abs(target.x - p.x) > s * 1.7) {
+              for (const z of [0, 10]) {
+                const tip = { x: xx - towards * z * m, y: target.y };
+                for (const dy of [-6, 6])
+                  line(c, tip, { x: tip.x - 6 * m * towards, y: tip.y + dy * m }, '#ffe2a4', 3 * m);
+              }
+            }
+          }
         }
       }
       if (!g.reduced)
