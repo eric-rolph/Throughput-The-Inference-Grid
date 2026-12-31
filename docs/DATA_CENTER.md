@@ -65,6 +65,9 @@ Finish **First light**, then choose **Ops** or press **O**. Every work order com
 | 8 | Changes | Set rollout size, monitor client error budgets and roll back a release | Faulty release |
 | 9 | Repairs | Stage technicians and parts, detect leaks and isolate pipes | Hardware failure, Cooling leak |
 | 10 | Impact | Compare water use, energy, cost and carbon emissions | Water restriction |
+| 11 | Sites | Lease remote web and AI capacity, choose a traffic share and inspect regional latency | Regional launch |
+| 12 | Failover | Select a recovery site, replicate a write log and restore service after regional loss | Virginia blackout |
+| 13 | Global | Compare fixed, nearest and adaptive global load balancing | Global premiere |
 
 ### First maintenance window
 
@@ -84,6 +87,23 @@ Each exercise runs a cold copy of the real floor at four web and two inference r
 - **Impact.** Wet cooling saves electricity while water is available. Hybrid cooling switches to a slower dry mode during restrictions. Dry cooling uses no water but adds heat and electrical load. Compare the modeled liters per IT kWh, grams of CO₂ equivalent per facility kWh and projected totals before committing.
 
 Advanced exercises score all requests that entered during the incident, including work still in the queue at the end. Requests have one second to finish. In a live demand surge, the extra 4 web and 2 AI requests per second must meet the same 90% target in addition to the signed clients' own requirements.
+
+### Expand to multiple data centers
+
+Pass **Water restriction** in Impact. The Sites tab opens even if you passed it in an earlier save. Virginia represents the physical floor you built. Frankfurt and Singapore are leased pools with independent web and AI queues. Their electricity and leases appear in the contract bill. Their power comes from their own grids. Local work orders and earlier exercises still use the physical floor.
+
+| Pool | Web/s | AI/s | Power | Lease per shift |
+| --- | ---: | ---: | ---: | ---: |
+| S | 3 | 1 | 4 kW | 10 cr |
+| M | 6 | 3 | 8 kW | 20 cr |
+| L | 12 | 6 | 15 kW | 34 cr |
+
+1. **Sites.** Try an S pool in Frankfurt, then an M. Compare the on-time counts. The launch sends 36 new requests to the first leased site, preferring Frankfurt. At least 90% must finish there within a second. The remote share setting divides ordinary traffic equally between leased sites.
+2. **Failover.** Each completed origin request advances a simulated regional write log, separate from local storage snapshots. Async copies entries one second later. Sync waits for a remote acknowledgment. Compare lost writes and recovery time when Virginia goes offline. A pass requires zero lost writes and promotion within 500 ms. Choose the 200 ms automatic option for exercises. In a live shift you can pause on the incident and promote manually. With two remote sites you can choose the recovery partner. Virginia catches up when the six-second window ends.
+3. **Global.** Lease both remote sites. Simulated round trips take 100 ms from Virginia to Frankfurt, 250 ms from Virginia to Singapore and 150 ms between Frankfurt and Singapore. Fixed routing follows your remote share. Nearest chooses the shortest network trip. Adaptive considers queue delays too. Both dynamic policies can route to either surviving site after a promotion.
+4. **Global premiere.** Both remote markets add 36 requests each. Serve at least 90% of each group in its own region within 450 ms. Try a larger Singapore pool if synchronous acknowledgments leave little time for queueing. Review the regional map after the exercise and open Contracts to rehearse a full shift.
+
+Ordinary signed traffic follows a 60/20/20 Virginia, Frankfurt and Singapore mix. CDN hits and requests stopped at the firewall never enter a regional origin queue. The map shows on-time requests out of routed requests and mean latency for on-time responses. Receipts also list cross-region trips. The geography, timings, power draws and prices are game assumptions.
 
 ### Book an incident
 

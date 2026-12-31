@@ -654,9 +654,15 @@
       '<button class="service" data-action="channel">' +
         (index ? 'AI' : 'Web') +
         ' ⇄</button>' +
-        (tr?.edge
-          ? '<button data-pool="edge">' + (tr.edge === 'CDN' ? 'CDN hit · 50 ms' : tr.edge) + '</button>'
-          : route || '<span>' + (tr ? 'No live route' : 'Waiting for a request') + '</span>') +
+        (tr?.dc
+          ? '<button data-sitetab="10">' +
+            Site.X.G.cities[tr.dc] +
+            ' · ' +
+            (tr.ok ? tr.latency + 'ms' : 'Dropped') +
+            '</button>'
+          : tr?.edge
+            ? '<button data-pool="edge">' + (tr.edge === 'CDN' ? 'CDN hit · 50 ms' : tr.edge) + '</button>'
+            : route || '<span>' + (tr ? 'No live route' : 'Waiting for a request') + '</span>') +
         (tr?.ioMs ? '<button data-sitetab="1">I/O<small>' + tr.ioMs + 'ms</small></button>' : '') +
         (tr?.path.length ? '<b>' + (tr.ok ? tr.latency + 'ms' : 'Dropped') + '</b>' : '') +
         action('probe', icon('close'), 'xtrace'),

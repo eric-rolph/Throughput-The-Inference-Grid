@@ -21,7 +21,7 @@ Some of the equipment you place: switch, web rack, AI rack, cache, cooling and b
 
 **[Firewall and CDN](docs/DATA_CENTER.md#firewall-and-cdn)** opens with `E`. Filter public traffic, serve repeat requests upstream and rehearse a shift for a 15% bonus.
 
-**[Operations center](docs/DATA_CENTER.md#operations-center)** opens with `O` after First light. Progress through ten levels and thirteen exercises. Balance row power, patch a backup gateway, contain faulty releases, stock spare parts and choose a cooling system. Rehearse incidents before taking them into live contracts.
+**[Operations center](docs/DATA_CENTER.md#operations-center)** opens with `O` after First light. Progress through thirteen levels and sixteen exercises. Balance row power, patch a backup gateway, contain faulty releases, stock spare parts and choose a cooling system. Expand to Frankfurt and Singapore, promote a geographically separate replica and route traffic across three regions. Rehearse incidents before taking them into live contracts.
 
 ## Five games
 

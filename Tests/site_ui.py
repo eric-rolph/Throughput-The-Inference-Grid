@@ -1,4 +1,4 @@
-"""Unlock all ten operations chapters using only player controls."""
+"""Unlock all thirteen operations chapters using only player controls."""
 from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright, expect
@@ -102,7 +102,7 @@ def run(browser, width, height):
         snap('rehearse')
         page.reload()
         press('#site')
-        expect(modal).to_contain_text('7 / 13 exercises passed')
+        expect(modal).to_contain_text('7 / 16 exercises passed')
         expect(modal.locator('[data-siteselect="event"]')).to_have_value('carrier')
         expect(modal.locator('[data-siteselect="cue"]')).to_have_value('2')
         if width in (1366,320):
@@ -157,10 +157,34 @@ def run(browser, width, height):
             test('drought')
             page.reload()
             press('#site')
-            expect(modal).to_contain_text('13 / 13 exercises passed')
-            select('event','release')
-            tab(7)
-            setting('rollback','manual')
+            expect(modal).to_contain_text('13 / 16 exercises passed')
+            tab(10)
+            setting('frankfurt','medium')
+            snap('sites')
+            test('launch')
+            tab(11)
+            setting('mirror','async')
+            setting('promote','fast')
+            press('#modal [data-exercise="blackout"]')
+            expect(modal.locator('.siteResult')).to_contain_text('writes lost')
+            expect(modal.locator('.siteResult.ok')).to_have_count(0)
+            setting('mirror','sync')
+            test('blackout')
+            tab(10)
+            setting('singapore','large')
+            tab(12)
+            setting('gslb','nearest')
+            snap('global')
+            test('worldwide')
+            page.reload()
+            press('#site')
+            expect(modal).to_contain_text('16 / 16 exercises passed')
+            tab(12)
+            expect(modal.locator('[data-sitekey="gslb"][data-value="nearest"]')).to_have_attribute('aria-pressed','true')
+            tab(0)
+            select('event','blackout')
+            tab(11)
+            setting('promote','manual')
             tab(0)
             snap('complete')
         if width != 320:
@@ -169,11 +193,11 @@ def run(browser, width, height):
                 press('#modal [data-offer="ai"]')
             press('#modal [data-market="start"]')
             press('[data-speed="4"]')
-            expect(modal.locator('.siteAlert')).to_contain_text('Faulty release' if width==1366 else 'Carrier A down',timeout=18000)
+            expect(modal.locator('.siteAlert')).to_contain_text('Virginia blackout' if width==1366 else 'Carrier A down',timeout=18000)
             snap('incident')
             if width==1366:
-                press('[data-react="rollback"]')
-                expect(modal).to_contain_text('Rollback requested')
+                press('[data-react="promote"]')
+                expect(modal).to_contain_text('Replica promotion requested')
             else:
                 press('[data-react="switch"]')
                 expect(modal).to_contain_text('Manual transfer complete')

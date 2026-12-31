@@ -698,13 +698,21 @@ const Network = (() => {
     finish(p, ok) {
       if (p.noise) return;
       if (p.production) return plant().finished(this, p, ok);
+      if (ok && p.dc !== undefined) {
+        const G = site().X.G;
+        if (G.offline(this, p)) {
+          ok = false;
+          p.reason = 'Virginia offline';
+        } else if (!p.transit && G.defer(this, p, 0)) return;
+      }
       const latency = (this.s.time - p.born + 1) * 50;
       const good = p.client ? market().finish(this, p, ok, latency) : ok && latency <= 1000;
+      if (p.dc !== undefined) site().X.G.finish(this, p, ok, good, latency);
       if (p.probe && good && this.s.site?.systems) this.s.site.systems.ok[p.k]++;
       if (good && this.s.surge) this.s.surge.ok[p.k]++;
       if (good) {
         this.s.total++;
-        if (this.has('cloud') && p.k === 1 && this.by(p.path.at(-1))?.type === 'cache') {
+        if (!p.edge && this.has('cloud') && p.k === 1 && this.by(p.path.at(-1))?.type === 'cache') {
           const r = this.s.research;
           if (++r.edgeJobs === 100)
             this.events.push({ kind: 'upgrade', msg: '100 edge jobs · Rows E and F available' });
@@ -714,6 +722,7 @@ const Network = (() => {
       } else this.s.drops++;
       this.s.traces[p.k] = {
         edge: p.edge,
+        dc: p.dc,
         ioMs: p.ioMs,
         reason: p.reason,
         ok,
@@ -734,11 +743,12 @@ const Network = (() => {
       });
       if (ok && !p.edge && this.s.time % 3 === 0) this.events.push({ kind: 'deliver', uid: p.path.at(-1) });
     }
-    arrive(k, client, noise = false, extra = false) {
+    arrive(k, client, noise = false, extra = false, marketRegion = 0) {
       const s = this.s;
       if (s.surge && !noise) s.surge.sent[k]++;
       const repeat =
         !noise &&
+        !marketRegion &&
         k === 0 &&
         (client
           ? (s.serial++ * 37) % 100 < client.repeat * 100
@@ -750,7 +760,9 @@ const Network = (() => {
         p.cue = s.career.active.cue;
       }
       if (extra || this.advancedExercise) site().X.record(this, p, extra);
-      if (this.ingress.facility && !site().admit(this, p)) return this.finish(p, false);
+      if (this.ingress.facility) site().X.G.assign(this, p, marketRegion);
+      if (this.ingress.facility && p.market === undefined && !site().admit(this, p))
+        return this.finish(p, false);
       if (this.ingress.perimeter) {
         const decision = edge().admit(this, p, repeat);
         if (decision) {
@@ -760,6 +772,10 @@ const Network = (() => {
         }
       }
       if (this.s.site?.fault && !site().X.deploy(this, p)) return this.finish(p, false);
+      if (p.market !== undefined) {
+        if (site().X.G.route(this, p)) return;
+        if (!site().admit(this, p)) return this.finish(p, false);
+      }
       const route = (p.path = this.route(k, repeat, client?.kind === 'batch'));
       p.cached = !k && route && this.by(route.at(-1))?.type === 'cache';
       if (!route) {

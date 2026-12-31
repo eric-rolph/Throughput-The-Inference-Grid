@@ -3,8 +3,19 @@
 // Advanced contracts use simulated seconds, including the two-second drain.
 // Rows share a branch circuit. The gateway and utility plant sit upstream.
 const SiteSystems = (() => {
-  const chapters = ['Capacity', 'Gateway resilience', 'Change control', 'Field service', 'Sustainability'];
+  const G = typeof module === 'undefined' ? SiteGlobal : require('./site-global.js');
+  const chapters = [
+    'Capacity',
+    'Gateway resilience',
+    'Change control',
+    'Field service',
+    'Sustainability',
+    'Data centers',
+    'Geographic redundancy',
+    'Global load balancing',
+  ];
   const cases = {
+    ...G.cases,
     rush: [
       6,
       'Demand surge',
@@ -37,6 +48,7 @@ const SiteSystems = (() => {
     ],
   };
   const choices = {
+    ...G.choices,
     circuit: [6, 'off', '10', '20'],
     aisles: [6, 'open', 'sealed'],
     gateway: [7, 'single', 'cold', 'hot'],
@@ -51,7 +63,12 @@ const SiteSystems = (() => {
   };
   function advance(w, base) {
     let level = Math.min(base, 6);
-    while (level >= 6 && level < 10 && w.s.qualifications?.some((id) => cases[id]?.[0] === level)) level++;
+    while (
+      level >= 6 &&
+      level < chapters.length + 5 &&
+      w.s.qualifications?.some((id) => cases[id]?.[0] === level)
+    )
+      level++;
     return level;
   }
   const rack = (n) => ['cpu', 'gpu', 'cache', 'trainer', 'registry', 'capture'].includes(n.type);
@@ -144,6 +161,7 @@ const SiteSystems = (() => {
       .sort((a, b) => b.load * w.rate(b) - a.load * w.rate(a) || b.level - a.level || a.uid - b.uid)[0];
   }
   function eligible(w, c, id) {
+    if (G.cases[id]) return G.eligible(c, id);
     if (id === 'rush' && !rowLimit(c)) return 'Choose a row circuit in Capacity before testing.';
     if (id === 'repair' && !hottest(w)) return 'Connect a working rack first.';
     if (id === 'drought' && (!c.rejection || c.rejection === 'standard'))
@@ -151,6 +169,7 @@ const SiteSystems = (() => {
     return '';
   }
   function start(w, c, f) {
+    if (G.cases[f.id]) return G.start(w, c, f);
     const t = f.start;
     if (f.id === 'gateway') {
       f.link = w.adjacent(w.ingress).find((l) => !w.disabled(l))?.uid;
@@ -179,6 +198,7 @@ const SiteSystems = (() => {
     return false;
   }
   function action(c, f) {
+    if (f?.id === 'blackout') return G.action(c, f);
     if (!f || f.fixed) return null;
     if (f.id === 'release' && !f.revertAt) return ['rollback', 'Roll back'];
     if (f.id === 'leak' && !f.forced) return ['isolate', 'Isolate pipe'];
@@ -187,6 +207,7 @@ const SiteSystems = (() => {
     return null;
   }
   function respond(w, c, f, key) {
+    if (f.id === 'blackout') return G.respond(w, c, f, key);
     if (action(c, f)?.[0] !== key) return '';
     const t = w.s.time;
     if (key === 'rollback') {
@@ -198,6 +219,7 @@ const SiteSystems = (() => {
     return key === 'takeover' ? 'Standby starting' : 'Isolation requested';
   }
   function tick(w, c, r, note) {
+    G.tick(w, c, r, note);
     const x = (r.systems ??= fresh()),
       f = r.fault,
       t = w.s.time;
@@ -239,6 +261,7 @@ const SiteSystems = (() => {
     }
   }
   function arrivals(w) {
+    G.arrivals(w);
     const f = w.s.site?.fault;
     if (f?.id !== 'rush') return;
     const t = w.s.time - f.start;
@@ -274,6 +297,7 @@ const SiteSystems = (() => {
     return false;
   }
   function success(id, x, c) {
+    if (G.cases[id]) return G.success(id, x.geo);
     if (id === 'rush') return x.peakRow <= rowLimit(c) && x.sent.every((n, k) => n && x.ok[k] * 10 >= n * 9);
     if (id === 'repair') return x.repairMs != null && x.repairMs <= 2000;
     if (id === 'release') return x.rollbackMs != null;
@@ -283,6 +307,7 @@ const SiteSystems = (() => {
     return true;
   }
   function report(id, x) {
+    if (G.cases[id]) return G.report(id, x.geo);
     const elapsed = (n) => (n == null ? 'pending' : n + ' ms');
     if (id === 'rush')
       return (
@@ -314,6 +339,7 @@ const SiteSystems = (() => {
     return '';
   }
   return {
+    G,
     report,
     choices,
     cases,

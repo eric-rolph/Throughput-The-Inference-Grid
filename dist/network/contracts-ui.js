@@ -220,6 +220,15 @@ function ContractsUI(icon, action, src) {
             extra.grams.toFixed(1) +
             ' g CO₂e</p>'
           : '') +
+        (extra.geo
+          ? '<p>' +
+            Site.X.G.codes
+              .map((code, i) => code + ' ' + extra.geo.ok[i] + '/' + extra.geo.sent[i])
+              .join(' · ') +
+            ' on time · ' +
+            extra.geo.cross +
+            ' cross-region</p>'
+          : '') +
         (Site.X.cases[a.event]
           ? '<p>' + Site.X.report(a.event, extra) + (a.met ? '' : ' · Incident target missed') + '</p>'
           : '')

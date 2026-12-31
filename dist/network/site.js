@@ -194,7 +194,9 @@ const Site = (() => {
       w.watts - cooling - (c.generator === 'hot' ? 1 : 0) - (c.distribution === 'dual' ? 1 : 0),
     );
     const demand = w.watts + it * (c.coolant === 'liquid' ? 0.06 : 0.18);
+    const remote = X.G.costs(c);
     const rent =
+      remote.rent +
       X.rent(c) +
       (c.storage === 'san' ? 24 : c.storage === 'nas' ? 9 : 0) +
       (shared(c) && c.replica !== 'off' ? 14 : 0) +
@@ -204,7 +206,16 @@ const Site = (() => {
       (c.coolant === 'liquid' ? 8 : 0) +
       (c.backups !== 'off' ? 4 : 0);
     const { kw, water, carbon, charge } = X.footprint(w, c, it, demand);
-    return { it, demand: kw, pue: kw / it, rent, cost: rent + charge, water, carbon };
+    return {
+      it,
+      demand: kw,
+      pue: kw / it,
+      rent,
+      cost: rent + charge + remote.kw * (c.energy === 'green' ? 0.92 : 0.75),
+      water,
+      carbon,
+      remote,
+    };
   }
   function iops(w, restoring = false) {
     const c = plan(w),
@@ -377,6 +388,8 @@ const Site = (() => {
     if (!r) return;
     end(w);
     r.systems = X.fresh();
+    X.G.clear(r);
+    if (X.G.leases(plan(w)).length) r.systems.geo = X.G.fresh();
     r.io = [];
     r.busy = 0;
     r.tokens = null;
@@ -397,9 +410,9 @@ const Site = (() => {
       if (a.elapsed === start + 120) end(w);
       const m = metrics(w);
       const x = (r.systems ??= X.fresh());
-      x.kwh += m.demand / 72000;
+      x.kwh += (m.demand + m.remote.kw) / 72000;
       x.water += (m.water * m.it) / 72000;
-      x.grams += (m.carbon * m.demand) / 72000;
+      x.grams += (m.carbon * (m.demand + m.remote.kw)) / 72000;
       a.service.expense += m.cost / 1000;
       a.service.energy += m.demand;
       a.service.it += m.it;
@@ -463,6 +476,7 @@ const Site = (() => {
     const lab = new w.constructor(w.s),
       s = lab.s;
     lab.previewing = true;
+    lab.globalExercise = !!X.G.cases[id];
     Object.assign(s, {
       trial: null,
       stage: 0,
