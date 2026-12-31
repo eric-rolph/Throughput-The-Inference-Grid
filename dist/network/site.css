@@ -20,7 +20,8 @@
   font-size: clamp(26px, 4vw, 38px);
 }
 .sitePanel nav {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0;
   margin: 12px 0 18px;
   border-bottom: 1px solid #bccbd1;
@@ -38,6 +39,8 @@
   height: 14px;
 }
 .sitePanel nav [aria-pressed='true'] {
+  background: #d7ebe6;
+  border-radius: 6px 6px 0 0;
   border-color: var(--green);
   color: var(--green);
 }
@@ -384,5 +387,95 @@
   }
   .siteExercise .row {
     flex-wrap: wrap;
+  }
+}
+
+.sitePanel .rowMap {
+  background: #122c3f;
+  border-radius: 9px;
+  padding: 4px 12px 12px;
+  color: #e6f5ff;
+}
+.rowMap .row {
+  font-size: 12px;
+  gap: 10px;
+  padding: 8px 0 5px;
+}
+.rowMap .row i {
+  flex: 1;
+  height: 5px;
+  background: #385569;
+  overflow: hidden;
+  border-radius: 3px;
+}
+.rowMap .row i span {
+  display: block;
+  background: #6df5cb;
+  height: 100%;
+}
+.rowMap .over .row {
+  color: #ffb18c;
+}
+.rowMap .over i span {
+  background: #ff9164;
+}
+.rowMap .bays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.sitePanel .rowMap button {
+  border: 1px solid #436179;
+  border-radius: 5px;
+  display: grid;
+  justify-items: center;
+  min-height: 48px;
+  align-items: center;
+  background: #27455a;
+  color: white;
+  padding: 2px 0;
+}
+.sitePanel .rowMap .emptySlot {
+  border-style: dashed;
+  color: #72f5d5;
+  background: #173448;
+}
+.sitePanel .rowMap button[aria-pressed='true'],
+.sitePanel .rowMap button:enabled:hover {
+  border-color: #75ffde;
+  background: #276665;
+}
+.sitePanel .rowMap button:disabled {
+  opacity: 1;
+}
+.sitePanel .rowMap .down {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.rowMap img {
+  height: 31px;
+  max-width: 100%;
+  object-fit: contain;
+}
+.rowMap small {
+  font-size: 10px;
+  line-height: 1;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 420px) {
+  .sitePanel .rowMap {
+    padding-inline: 7px;
+  }
+  .rowMap .bays {
+    gap: 2px;
+  }
+  .rowMap small {
+    font-size: 9px;
+  }
+  .sitePanel nav button[aria-pressed='false']:has(svg) {
+    opacity: 0.67;
   }
 }

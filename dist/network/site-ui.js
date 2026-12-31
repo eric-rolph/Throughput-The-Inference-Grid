@@ -1,13 +1,29 @@
 'use strict';
 function SiteUI(icon, src) {
   const S = Site;
-  const names = ['Watch', 'Storage', 'Network', 'Plant', 'Recovery'];
+  const names = [
+    'Watch',
+    'Storage',
+    'Network',
+    'Plant',
+    'Recovery',
+    'Capacity',
+    'Gateway',
+    'Changes',
+    'Repairs',
+    'Impact',
+  ];
   const goals = [
     'Maintain a rack without interrupting service.',
     'Protect shared data during a drive failure.',
     'Route around a failed carrier.',
     'Keep power and cooling online during an outage.',
     'Survive a zone failure or recover deleted data.',
+    'Balance row power and handle a sudden increase in demand.',
+    'Keep the site reachable when a router fails.',
+    'Limit the impact of a broken deployment.',
+    'Repair hardware or isolate a cooling leak.',
+    'Stay online during a water restriction.',
   ];
   function monitor(w, tab) {
     const c = S.plan(w),
@@ -17,6 +33,7 @@ function SiteUI(icon, src) {
     const shared = S.shared(c);
     const item = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
     const age = r?.backup ? Math.floor((w.s.time - r.backup.t) / 20) + 's ago' : 'None';
+    const x = r?.systems || S.X.fresh();
     const panels = [
       [
         ['Web / AI per second', a.rate.map((n) => n.toFixed(1)).join(' / ')],
@@ -49,6 +66,35 @@ function SiteUI(icon, src) {
         ],
         ['Last snapshot', age],
       ],
+      [
+        ['Peak row', Math.max(...S.X.load(w)) + ' kW'],
+        ['Circuit', S.X.rowLimit(c) ? c.circuit + ' kW' : 'Off'],
+        ['Site draw', w.watts + ' / ' + w.capacity + ' kW'],
+      ],
+      [
+        ['Live uplinks', w.adjacent(w.ingress).filter((l) => !w.disabled(l)).length],
+        ['Transfer', { single: 'None', cold: '1.6 s', hot: '150 ms' }[c.gateway]],
+        ['Blocked', x.gatewayDrops],
+      ],
+      [
+        ['Failed requests', x.badBuild],
+        ['Rollback', x.rollbackMs === null ? '—' : x.rollbackMs + ' ms'],
+        ['On time', a.score.toFixed(1) + '%'],
+      ],
+      [
+        ['Crew arrival', c.crew === 'local' ? '150 ms' : '2.75 s'],
+        ['Parts', c.parts === 'stock' ? '150 ms' : '2.25 s'],
+        [
+          'Repair time',
+          ((c.crew === 'local' ? 0.15 : 2.75) + (c.parts === 'stock' ? 0.15 : 2.25)).toFixed(2) + ' s',
+        ],
+      ],
+      [
+        ['Facility', m.demand.toFixed(1) + ' kW'],
+        ['Water', m.water.toFixed(1) + ' L/kWh'],
+        ['CO₂e', m.carbon + ' g/kWh'],
+        ['PUE', m.pue.toFixed(2)],
+      ],
     ];
     const series = w.s.history.slice(-30).map((v) => v[2]);
     const max = Math.max(1100, ...series);
@@ -69,12 +115,32 @@ function SiteUI(icon, src) {
        <path d="M4 ${line}H256" stroke="#ffaf71" stroke-dasharray="4 4"/>
        <polyline points="${points || '4,76 256,76'}" fill="none" stroke="#63f3c7" stroke-width="2.5" stroke-linejoin="round"/>
       </svg>
-      <div class="row"><small>Last ${series.length}s</small><small>– – 1s target</small></div>
+      <div class="row"><small>${series.length ? 'Last ' + series.length + 's' : 'New order'}</small><small>– – 1s target</small></div>
       <div class="meterRows">${panels[tab].map(([k, v]) => item(k, v)).join('')}</div>
       <div class="assetStrip">${tiles}</div>
       </section>`;
   }
-  function render(w, tab, result) {
+  function rowMap(w, c, pick, locked) {
+    const limit = S.X.rowLimit(c);
+    return (
+      '<div class="rowMap">' +
+      S.X.load(w)
+        .map((kw, y) => {
+          const row = String.fromCharCode(65 + y);
+          const tiles = Array.from({ length: 7 }, (_, x) => {
+            const n = w.at(x, y);
+            const disabled = locked || n === w.ingress || (!n && !pick);
+            const temp = n?.temp ? Math.round(n.temp) + '°' : '';
+            const title = n ? n.name + ' · ' + w.draw(n) + ' kW ' + temp : 'Move to ' + row + (x + 1);
+            return `<button data-sitecell="${x},${y}" aria-label="${title}" title="${title}" ${disabled ? 'disabled' : ''} aria-pressed="${!!n && pick === n.uid}" class="${n ? (w.disabled(n) ? 'down' : 'occupied') : 'emptySlot'}">${n ? `<img alt="" src="${src(n.type)}"><small>${['cpu', 'gpu', 'cache'].includes(n.type) ? temp : n.name}</small>` : pick ? '＋' : ''}</button>`;
+          }).join('');
+          return `<section class="${limit && kw > limit ? 'over' : ''}"><div class="row"><b>Row ${row}</b><i><span style="width:${Math.min(100, (kw / (limit || 20)) * 100)}%"></span></i><b>${kw}${limit ? ' / ' + limit : ''} kW</b></div><div class="bays">${tiles}</div></section>`;
+        })
+        .join('') +
+      '</div>'
+    );
+  }
+  function render(w, tab, result, pick) {
     const level = S.tier(w),
       c = S.plan(w),
       r = w.s.site,
@@ -98,18 +164,26 @@ function SiteUI(icon, src) {
     function select(key, title, values) {
       return `<label class="siteField"><strong>${title}</strong><select data-siteselect="${key}" ${disable}>${values.map(([k, name]) => `<option ${k === '' ? 'disabled' : ''} value="${k}"  ${String(k) === String(c[key] ?? '') ? 'selected' : ''}>${name}</option>`).join('')}</select></label>`;
     }
-    const available = Object.keys(S.cases).filter((id) => S.cases[id][0] <= level);
+    const available = Object.keys(S.cases)
+      .filter((id) => S.cases[id][0] <= level)
+      .sort((a, b) => S.cases[a][0] - S.cases[b][0]);
     const ids = available.filter((id) => S.cases[id][0] === tab + 1);
     const event = c.event === 'none' ? 'No outage' : S.cases[c.event][1];
     const heading = (text) => `<h3>${text}</h3>`;
     const note = (text) => `<p>${text}</p>`;
     const groups = (key, entries) => devices.map((n) => field(key, n.name, entries, n)).join('');
+    const next =
+      level < 6
+        ? 'Finish an order, win a client or pass a new exercise.'
+        : level < 10
+          ? 'Pass an exercise in ' + names[level - 1] + ' to unlock ' + S.chapters[level] + '.'
+          : 'All systems unlocked';
     let content = '';
     if (tab >= level) {
       content =
         heading(S.chapters[tab] + ' unlocks at level ' + (tab + 1)) +
         note(goals[tab]) +
-        note('Complete a work order, win a client or pass a new exercise for each level.') +
+        note(next) +
         `<button class="siteGo" data-sitetab="${level - 1}">Go to ${S.chapters[level - 1]} ${icon('next')}</button>`;
     } else if (tab === 0) {
       content =
@@ -128,7 +202,7 @@ function SiteUI(icon, src) {
         ) +
         (c.event !== 'none' ? field('response', 'On incident', { live: 'Stay live', pause: 'Pause' }) : '') +
         note(
-          'Win every client during a scheduled incident for +30% base pay. Rehearse to see the net payout.',
+          'Win every client and meet the scheduled incident target for +30% base pay. Rehearse to see the net payout.',
         ) +
         (c.event !== 'none' && S.eligible(w, c.event) && !locked ? note(S.eligible(w, c.event)) : '') +
         (r?.alerts.length
@@ -185,7 +259,7 @@ function SiteUI(icon, src) {
         field('distribution', 'Distribution', { single: 'A only', split: 'Split', dual: 'Dual' }) +
         note('Split equipment between buses A and B or use dual feeds for automatic transfer at +1 kW.') +
         (c.distribution === 'split' ? groups('bus', { A: 'Bus A', B: 'Bus B' }) : '');
-    } else {
+    } else if (tab === 4) {
       content =
         heading('Disaster recovery') +
         field('replica', 'Replica', { off: 'Off', async: 'Async', sync: 'Sync' }) +
@@ -203,6 +277,119 @@ function SiteUI(icon, src) {
           'Zone A hosts the primary array. Give B a complete switch and rack path to the gateway. Cooling in A also goes offline.',
         ) +
         groups('zone', { A: 'Zone A', B: 'Zone B' });
+    } else if (tab === 5) {
+      content =
+        heading('Row power and cooling') +
+        field('circuit', 'Per row', { off: 'Off', 10: '10 kW', 20: '20 kW' }) +
+        field('aisles', 'Aisles', { open: 'Open', sealed: 'Sealed' }) +
+        note(
+          locked
+            ? 'Rack labels show temperatures.'
+            : pick
+              ? 'Choose an empty bay for ' + w.by(pick).name + '. Fiber stays connected.'
+              : 'Select equipment and then an empty bay to move it. Rack labels show temperatures.',
+        ) +
+        rowMap(w, c, pick, locked) +
+        note(
+          'Excess draw slows the entire row. Sealed aisles prevent recirculation and cool racks by 7°C. The gateway and utility equipment draw power upstream.',
+        ) +
+        note('Plan for 12 requests/s. Check the gateway fiber, switch and rack speeds in Inspect.');
+    } else if (tab === 6) {
+      const links = w.adjacent(w.ingress);
+      content =
+        heading('Gateway failover') +
+        field('gateway', 'Standby', { single: 'None', cold: 'Cold', hot: 'Hot' }) +
+        note(
+          'Cold standby takes 1.6s and draws 1 kW. Hot standby mirrors state for a 150 ms takeover at 2 kW.',
+        ) +
+        heading('Physical uplinks') +
+        links
+          .map((l, i) =>
+            note(
+              (i ? 'Backup' : 'Primary') +
+                ' · Gateway → ' +
+                w.by(l.a === 1 ? l.b : l.a).name +
+                ' · ' +
+                w.rate(l) +
+                '/s',
+            ),
+          )
+          .join('') +
+        note(
+          'Patch the gateway to a second switch. Connect that switch to both services or back to the first switch. A second carrier alone still shares the router.',
+        ) +
+        field('management', 'Management', { shared: 'In-band', separate: 'Out-of-band' }) +
+        note(
+          'A separate control network uses 1 kW. It lets you promote a cold standby early and speeds up software rollbacks.',
+        );
+    } else if (tab === 7) {
+      const clients = active?.clients.filter((o) => o.kind !== 'batch') || [];
+      content =
+        heading('Software deployment') +
+        field('rollout', 'Exposure', { all: 'All traffic', canary: '10% canary' }) +
+        note(
+          'A canary sends one in ten origin requests to the new build for 2s. It then expands to all traffic. CDN hits bypass the deployment.',
+        ) +
+        field('rollback', 'Rollback', { manual: 'Manual', auto: 'Automatic' }) +
+        note(
+          'Automatic rollback starts at the first error. Recovery takes ' +
+            (c.management === 'separate' ? '200 ms' : '1.2s') +
+            '. For manual control during contracts, set Watch to pause on incident.',
+        ) +
+        heading('Error budget') +
+        (clients.length
+          ? clients
+              .map((o) => {
+                const limit = o.total - Math.ceil((o.total * o.sla) / 100);
+                return note(
+                  o.name +
+                    ' · ' +
+                    (limit - (o.done - o.good)) +
+                    ' of ' +
+                    limit +
+                    ' misses left at ' +
+                    o.sla +
+                    '% on time.',
+                );
+              })
+              .join('')
+          : note(
+              'In the six-second exercise, you can miss up to 2 of 24 web requests and 1 of 12 AI requests. Live contracts use each client’s target.',
+            ));
+    } else if (tab === 8) {
+      content =
+        heading('Hardware repair') +
+        field('crew', 'Technicians', { call: 'On call', local: 'On site' }) +
+        field('parts', 'Spare parts', { order: 'Order', stock: 'In stock' }) +
+        note(
+          'Repair time includes crew arrival and parts delivery. Local staff cost 12 cr per shift and spares cost 8 cr. Keep another rack online to cover longer repairs.',
+        ) +
+        heading('Leak protection') +
+        field('leak', 'Isolation', { manual: 'Manual', sensor: 'Sensor', valve: 'Auto valve' }) +
+        note(
+          'The affected row loses power after 250 ms. A valve closes in 100 ms. A sensor dispatches a crew in ' +
+            (c.crew === 'local' ? '450 ms' : '1.6s') +
+            '. Without detection, routine inspection takes 5s. You can intervene through Watch.',
+        );
+    } else {
+      content =
+        heading('Cooling water') +
+        field('rejection', 'Heat rejection', { standard: 'Base', wet: 'Wet', hybrid: 'Hybrid', dry: 'Dry' }) +
+        note(
+          'Wet cooling cuts energy use but needs 1.6 L per IT kWh. Water loss limits racks to 25% speed. Hybrid uses half the water and runs at 90% speed during restrictions. Dry uses 2 kW and raises rack temperatures by 5°C.',
+        ) +
+        heading('Electricity supply') +
+        field('energy', 'Power mix', { grid: 'Grid', green: 'Low carbon' }) +
+        note('Low-carbon power costs more and reduces emissions from 420 to 60 g CO₂e per kWh.') +
+        heading('Projected 50-second shift') +
+        note(
+          (m.demand / 72).toFixed(3) +
+            ' kWh · ' +
+            Math.round((m.it * m.water * 1000) / 72) +
+            ' mL water · ' +
+            ((m.demand * m.carbon) / 72).toFixed(1) +
+            ' g CO₂e at current load.',
+        );
     }
 
     const exercise = ids
@@ -214,35 +401,36 @@ function SiteUI(icon, src) {
         ${
           result?.id === id
             ? `<div role="status" class="siteResult ${result.pass ? 'ok' : ''}"><b>${result.message}</b>
-        ${result.scores ? `<p>Web ${result.scores[0]}% · AI ${result.scores[1]}% · P95 ${result.p95} ms</p><p>${result.drops} transit drops · ${result.peak} peak I/O queue · ${result.deficient * 50} ms short of power · ${result.lost} writes lost${result.recovered ? ' · Restored in ' + result.recovered * 50 + ' ms' : ''}</p>` : ''}</div>`
+        ${result.scores ? `<p>Web ${result.scores[0]}% · AI ${result.scores[1]}% · P95 ${result.p95} ms</p>${S.X.cases[id] ? note(S.X.report(id, result.systems)) : ''}<p>${result.drops} transit drops · ${result.peak} peak I/O queue · ${result.deficient * 50} ms short of power · ${result.lost} writes lost${result.recovered ? ' · Restored in ' + result.recovered * 50 + ' ms' : ''}</p>` : ''}</div>`
             : ''
         }</div>`;
       })
       .join('');
     const danger = S.issue(w);
     const response =
-      fault === 'loss' && r.missing && !r.restoreAt && r.backup
+      S.X.action(c, r?.fault) ||
+      (fault === 'loss' && r.missing && !r.restoreAt && r.backup
         ? ['restore', 'Restore snapshot']
         : fault === 'grid' && c.generator === 'standby' && !r.fault.forced && w.s.time - r.fault.start < 20
           ? ['start', 'Transfer now']
           : fault === 'carrier' && c.carriers === 'dual' && !r.fault.forced
             ? ['switch', 'Move to B']
-            : null;
+            : null);
     return `<div class="row"><h2>Operations center</h2><button class="cross" data-action="close" aria-label="Close">${icon('close')}</button></div>
       <nav aria-label="Site systems">${names.map((name, i) => `<button aria-pressed="${tab === i}" data-sitetab="${i}">${i >= level ? icon('lock') : ''}${name}</button>`).join('')}</nav>
       ${danger ? `<div class="siteAlert">${icon('warn')}<strong>${danger}</strong>${response ? `<button class="siteGo" data-react="${response[0]}">${response[1]}</button>` : ''}</div>` : ''}
-      ${r?.fault?.forced ? '<p>Manual transfer complete. Service is running on the backup.</p>' : ''}
+      ${r?.fault?.forced && ['grid', 'carrier'].includes(fault) ? '<p>Manual transfer complete. Service is running on the backup.</p>' : ''}
       ${r?.restoreAt ? '<p>Restore in progress. Resume the hall to finish.</p>' : ''}
       <div class="siteGrid"><aside>
        ${monitor(w, Math.min(tab, level - 1))}
-       <div class="siteLevel"><b>Level ${level} of 5</b>
+       <div class="siteLevel"><b>Level ${level} of ${names.length}</b>
        <div>${names.map((_, i) => `<i class="${i < level ? 'lit' : ''}"></i>`).join('')}</div></div>
-       ${note(level < 5 ? 'Next · ' + S.chapters[level] + '. Finish an order, win a client or pass a new exercise.' : (w.s.qualifications?.length || 0) + ' / 7 exercises passed · All systems unlocked')}
+       ${note((w.s.qualifications?.length || 0) + ' / ' + Object.keys(S.cases).length + ' exercises passed · ' + next)}
        ${note(S.managed(w) ? 'Estimated operating cost · ' + Math.ceil(m.cost) + ' cr per shift, including ' + m.rent + ' cr in leases. ' + event + (c.event === 'none' ? '' : ' · Cue ' + c.cue) : 'Changing site settings activates operating costs for contracts. Exercises and campaign play are free.')}
        ${locked ? note('Shift in progress. Design settings are locked until settlement.') : ''}
       </aside>
       <section class="siteControls">${content}${exercise}
-      ${ids.length && !locked ? note('Exercises use a copy at 4 web and 2 AI requests/s. After 3s warmup, keep both at 90% on time through a 6s outage with at most 0.5s of power loss. Each first pass earns a chip.') : ''}</section></div>
+      ${ids.length && !locked ? note('Exercises start at 4 web and 2 AI requests/s on a copy of the hall. After 3s warmup, keep both at 90% on time through a 6s outage with at most 0.5s of power loss. Each first pass earns a chip.') : ''}</section></div>
       <footer>${S.managed(w) && !locked ? '<button data-react="release">Release site services</button>' : '<span></span>'}
       <button data-action="contracts">Contracts</button><button class="siteGo" data-action="close">${locked ? 'Resume shift' : 'Back to hall'}</button></footer>`;
   }

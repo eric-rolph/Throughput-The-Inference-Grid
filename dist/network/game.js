@@ -717,7 +717,7 @@
     const engaged = !!s.career.engaged;
     $('site').hidden = !Site.tier(w);
     $('tech').setAttribute('aria-label', 'Research · ' + s.research.chips + ' chips');
-    $('site').classList.toggle('incident', !!w.s.site?.fault);
+    $('site').classList.toggle('incident', !!w.s.site?.fault && !w.s.site.fault.fixed);
     $('ltm').hidden = hunting();
     $('ltm').classList.toggle('active', Traffic.custom(w) || Edge.active(w));
     $('contracts').hidden = hunting() || !s.wins.length;
@@ -1339,16 +1339,18 @@
     pick('inspect');
     redraw();
   }
-  let siteTab = 0;
+  let siteTab = 0,
+    sitePick = null;
   function openSite(tab = 0, result = null) {
     if (!Site.tier(w)) return;
     const offset = page === 'site' && tab === siteTab ? pop.scrollTop : 0;
+    if (tab !== 5 || page !== 'site') sitePick = null;
     siteTab = tab;
     page = 'site';
     $('hover').hidden = true;
     pointer = null;
     pop.className = 'sitePanel';
-    pop.innerHTML = siteUI.render(w, tab, result);
+    pop.innerHTML = siteUI.render(w, tab, result, sitePick);
     if (!pop.open) pop.showModal();
     pop.scrollTop = offset;
     if (result) pop.querySelector('.siteResult')?.scrollIntoView({ block: 'nearest' });
@@ -1357,7 +1359,13 @@
     if (!Site.tier(w)) return;
     if (d.sitetab !== undefined) return openSite(Number(d.sitetab));
     let result = null;
-    if (d.exercise) {
+    if (d.sitecell) {
+      if (siteTab !== 5 || Site.tier(w) < 6 || w.s.career.active) return;
+      const [x, y] = d.sitecell.split(',').map(Number),
+        n = w.at(x, y);
+      if (n) sitePick = sitePick === n.uid ? null : n.uid;
+      else if (sitePick && w.move(sitePick, x, y)) sitePick = null;
+    } else if (d.exercise) {
       result = { id: d.exercise, ...Site.exercise(w, d.exercise) };
       sound.play(result.earned ? 'win' : result.pass ? 'select' : 'warning');
     } else if (d.react === 'snapshot') {
@@ -1553,7 +1561,7 @@
       d.rewind !== undefined
     )
       return marketAction(d);
-    if (d.sitetab !== undefined || d.exercise || d.react || d.sitekey) return siteAction(d);
+    if (d.sitetab !== undefined || d.sitecell || d.exercise || d.react || d.sitekey) return siteAction(d);
     if (d.pool || d.perimeter || d.trial || d.setting || d.netreset !== undefined) return trafficAction(d);
     if (d.speed !== undefined) return speedTo(+d.speed);
     if (d.perk) return takePerk(d.perk);

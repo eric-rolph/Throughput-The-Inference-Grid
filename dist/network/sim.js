@@ -282,6 +282,7 @@ const Network = (() => {
       this.s = save?.version === 1 ? copy(save) : fresh();
       tech().init(this);
       market().init(this);
+      if (this.ingress.facility || this.s.site) site().migrate(this);
       this.s.traces ??= [null, null];
       if (!Array.isArray(this.s.rotation)) this.s.rotation = [0, 0, 0];
       this.events = [];
@@ -407,11 +408,13 @@ const Network = (() => {
           ? 2
           : 1) *
         (n.temp >= 83 ? 0.56 : 1) *
+        (this.ingress.facility ? site().X.factor(this, n) : 1) *
         this.powerFactor
       );
     }
     refresh() {
       this.map = new Map(this.all.map((n) => [n.uid, n]));
+      site().X.refresh(this);
       this.powerFactor = this.factor;
       this.neighbors = new Map(this.nodes.map((n) => [n.uid, []]));
       for (const l of this.links) {
@@ -697,6 +700,7 @@ const Network = (() => {
       if (p.production) return plant().finished(this, p, ok);
       const latency = (this.s.time - p.born + 1) * 50;
       const good = p.client ? market().finish(this, p, ok, latency) : ok && latency <= 1000;
+      if (p.probe && good && this.s.site?.systems) this.s.site.systems.ok[p.k]++;
       if (good && this.s.surge) this.s.surge.ok[p.k]++;
       if (good) {
         this.s.total++;
@@ -730,7 +734,7 @@ const Network = (() => {
       });
       if (ok && !p.edge && this.s.time % 3 === 0) this.events.push({ kind: 'deliver', uid: p.path.at(-1) });
     }
-    arrive(k, client, noise = false) {
+    arrive(k, client, noise = false, extra = false) {
       const s = this.s;
       if (s.surge && !noise) s.surge.sent[k]++;
       const repeat =
@@ -745,6 +749,7 @@ const Network = (() => {
         p.client = client.kind;
         p.cue = s.career.active.cue;
       }
+      if (extra || this.advancedExercise) site().X.record(this, p, extra);
       if (this.ingress.facility && !site().admit(this, p)) return this.finish(p, false);
       if (this.ingress.perimeter) {
         const decision = edge().admit(this, p, repeat);
@@ -754,6 +759,7 @@ const Network = (() => {
           return this.finish(p, p.cached);
         }
       }
+      if (this.s.site?.fault && !site().X.deploy(this, p)) return this.finish(p, false);
       const route = (p.path = this.route(k, repeat, client?.kind === 'batch'));
       p.cached = !k && route && this.by(route.at(-1))?.type === 'cache';
       if (!route) {
@@ -912,6 +918,7 @@ const Network = (() => {
             this.arrive(k);
           }
         }
+      if (s.site?.fault) site().X.arrivals(this);
       if (!s.career.active && this.ingress.perimeter) edge().background(this);
       const next = [];
       for (const n of this.all) {
@@ -946,7 +953,10 @@ const Network = (() => {
               (s.career.active ? 54 : s.stage < 3 ? 42 : 59) *
               (mode(n) === 'boost' ? 1.33 : mode(n) === 'eco' ? 0.78 : 1);
             const liquid = this.ingress.facility?.coolant === 'liquid' ? 24 : 0;
-            const target = Math.max(27, ambient + heat - (n.cooled ? 38 : 0) - liquid);
+            const target = Math.max(
+              27,
+              ambient + site().X.temperature(this, n) + heat - (n.cooled ? 38 : 0) - liquid,
+            );
             n.temp = clamp(n.temp + (target - n.temp) * 0.42, 25, 104);
           }
         }

@@ -209,8 +209,24 @@ function ContractsUI(icon, action, src) {
   }
   function siteSummary(result) {
     const a = result.service;
+    const extra = a?.systems;
+    const stats = extra
+      ? (a.impact
+          ? '<p>' +
+            extra.kwh.toFixed(3) +
+            ' kWh · ' +
+            Math.round(extra.water * 1000) +
+            ' mL water · ' +
+            extra.grams.toFixed(1) +
+            ' g CO₂e</p>'
+          : '') +
+        (Site.X.cases[a.event]
+          ? '<p>' + Site.X.report(a.event, extra) + (a.met ? '' : ' · Incident target missed') + '</p>'
+          : '')
+      : '';
     return a
-      ? `<p>Site costs −${money(a.expense)} · Incident bonus +${money(a.bonus)} · PUE ${a.pue.toFixed(2)} · Peak I/O queue ${a.peak} · Transit drops ${a.drops} · Lost writes ${a.lost}${a.recovered ? ' · Restored in ' + a.recovered * 50 + ' ms' : ''}</p>`
+      ? `<p>Site costs −${money(a.expense)} · Incident bonus +${money(a.bonus)} · PUE ${a.pue.toFixed(2)} · Peak I/O queue ${a.peak} · Transit drops ${a.drops} · Lost writes ${a.lost}${a.recovered ? ' · Restored in ' + a.recovered * 50 + ' ms' : ''}</p>` +
+          stats
       : '';
   }
   function edgeSummary(result) {
@@ -283,7 +299,7 @@ function ContractsUI(icon, action, src) {
       goalPanel(a ? M.progress(w) : f?.goal || M.requirement(c), !!a, c.level === 12) +
       timeline(w, b, f) +
       (Site.managed(w)
-        ? `<p><button data-action="site">Operations ${icon('next')}</button> ${site.event === 'none' ? 'Standard shift' : Site.cases[site.event][1] + ' · Cue ' + site.cue + ' · +30% if all win'} · Est. cost ${money(Math.ceil(Site.metrics(w).cost))}</p>`
+        ? `<p><button data-action="site">Operations ${icon('next')}</button> ${site.event === 'none' ? 'Standard shift' : Site.cases[site.event][1] + ' · Cue ' + site.cue + ' · +30% for all clients and incident target'} · Est. cost ${money(Math.ceil(Site.metrics(w).cost))}</p>`
         : '') +
       (exposed
         ? '<p>Public · 6 unwanted requests/s · ' +

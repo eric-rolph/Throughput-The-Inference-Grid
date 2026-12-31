@@ -3,9 +3,11 @@
 // Site services run on the same 50 ms clock as the physical hall. Design
 // choices belong to the undoable floor. Live counters belong to the shift.
 const Site = (() => {
+  const X = typeof module === 'undefined' ? SiteSystems : require('./site-systems.js');
   const hz = 20;
-  const chapters = ['Operations', 'Storage', 'Network', 'Facilities', 'Recovery'];
+  const chapters = ['Operations', 'Storage', 'Network', 'Facilities', 'Recovery', ...X.chapters];
   const cases = {
+    ...X.cases,
     maintenance: [
       1,
       'Maintenance',
@@ -35,6 +37,7 @@ const Site = (() => {
     ],
   };
   const choices = {
+    ...X.choices,
     storage: [2, 'local', 'nas', 'san'],
     raid: [2, 'stripe', 'mirror', 'parity'],
     carriers: [3, 'single', 'dual'],
@@ -60,7 +63,11 @@ const Site = (() => {
   const tier = (w) =>
     w.s.surge || Number.isInteger(w.s.incident)
       ? 0
-      : Math.min(5, w.s.wins.length + w.s.career.won + (w.s.qualifications?.length || 0));
+      : X.advance(w, w.s.wins.length + w.s.career.won + (w.s.qualifications?.length || 0));
+  function migrate(w) {
+    if (w.ingress.facility) w.ingress.facility = { ...defaults, ...w.ingress.facility };
+    if (w.s.site) w.s.site.systems ??= X.fresh();
+  }
   const nodes = (w) => w.nodes.filter((n) => ['cpu', 'gpu', 'cache', 'switch', 'relay'].includes(n.type));
   const switchNode = (n) => n.type === 'switch' || n.type === 'relay';
   const managed = (w) => !!w.ingress.facility;
@@ -70,6 +77,7 @@ const Site = (() => {
   function init(w) {
     return (w.s.site ??= {
       io: [],
+      systems: X.fresh(),
       operations: 0,
       peak: 0,
       version: 0,
@@ -145,7 +153,9 @@ const Site = (() => {
   }
   function disabled(w, n) {
     const f = w.s.site?.fault;
-    if (!f || n.type === 'edge' || n.type === 'fiber') return false;
+    if (!f) return false;
+    if (X.cases[f.id]) return X.disabled(w, n, f);
+    if (n.type === 'edge' || n.type === 'fiber') return false;
     if (f.id === 'maintenance') return n.uid === f.target;
     if (f.id === 'zone') return assigned(n) === 'A' && !['battery', 'power'].includes(n.type);
     if (f.id === 'bus') {
@@ -165,6 +175,7 @@ const Site = (() => {
   function overhead(w) {
     const c = plan(w);
     return (
+      X.overhead(c) +
       (c.storage === 'san' ? 3 : c.storage === 'nas' ? 1 : 0) +
       (shared(c) && c.replica !== 'off' ? 1 : 0) +
       (c.generator === 'hot' ? 1 : 0) +
@@ -176,13 +187,15 @@ const Site = (() => {
     const c = plan(w);
     const cooling =
       w.nodes.filter((n) => n.type === 'cool').reduce((a, n) => a + w.draw(n), 0) +
-      (c.coolant === 'liquid' ? 2 : 0);
+      (c.coolant === 'liquid' ? 2 : 0) +
+      (c.rejection === 'dry' ? 2 : c.rejection === 'hybrid' ? 1 : 0);
     const it = Math.max(
       1,
       w.watts - cooling - (c.generator === 'hot' ? 1 : 0) - (c.distribution === 'dual' ? 1 : 0),
     );
     const demand = w.watts + it * (c.coolant === 'liquid' ? 0.06 : 0.18);
     const rent =
+      X.rent(c) +
       (c.storage === 'san' ? 24 : c.storage === 'nas' ? 9 : 0) +
       (shared(c) && c.replica !== 'off' ? 14 : 0) +
       (c.carriers === 'dual' ? 12 : 0) +
@@ -190,7 +203,8 @@ const Site = (() => {
       (c.distribution === 'dual' ? 8 : c.distribution === 'split' ? 3 : 0) +
       (c.coolant === 'liquid' ? 8 : 0) +
       (c.backups !== 'off' ? 4 : 0);
-    return { it, demand, pue: demand / it, rent, cost: rent + demand * 0.75 };
+    const { kw, water, carbon, charge } = X.footprint(w, c, it, demand);
+    return { it, demand: kw, pue: kw / it, rent, cost: rent + charge, water, carbon };
   }
   function iops(w, restoring = false) {
     const c = plan(w),
@@ -207,6 +221,7 @@ const Site = (() => {
     const c = plan(w),
       r = init(w),
       f = r.fault;
+    if (!X.gateway(w, p)) return false;
     r.tokens ??= [24, 24];
     const dual = c.carriers === 'dual';
     const elapsed = f?.id === 'carrier' ? w.s.time - f.start : -1;
@@ -286,6 +301,11 @@ const Site = (() => {
     const r = w.s.site,
       c = plan(w);
     if (!r?.fault) return false;
+    const handled = X.respond(w, c, r.fault, action);
+    if (handled) {
+      note(w, handled, 'recover');
+      return true;
+    }
     if (action === 'restore' && r.missing && r.backup && !r.restoreAt) {
       r.restoreAt = w.s.time + 10;
       note(w, 'Restoring snapshot · 0.5s', 'recover');
@@ -308,6 +328,7 @@ const Site = (() => {
       !nodes(w).some((n) => n.uid === c.target && !w.disabled(n) && w.connected.has(n.uid))
     )
       return 'Choose a connected, powered maintenance target.';
+    if (X.cases[id]) return X.eligible(w, c, id);
     if (['disk', 'zone', 'loss'].includes(id) && !shared(c)) return 'Select NAS or SAN in Storage.';
     if (id === 'zone' && !nodes(w).some((n) => assigned(n) === 'A' && w.connected.has(n.uid)))
       return 'Keep an active device in zone A.';
@@ -317,6 +338,8 @@ const Site = (() => {
     const c = plan(w),
       r = init(w);
     r.fault = { id, start: w.s.time, target: c.target };
+    X.start(w, c, r.fault);
+    if (r.fault.link) w.flush(w.by(r.fault.link));
     if (id === 'loss') {
       r.missing = true;
       r.copy = 0;
@@ -353,6 +376,7 @@ const Site = (() => {
     const r = w.s.site;
     if (!r) return;
     end(w);
+    r.systems = X.fresh();
     r.io = [];
     r.busy = 0;
     r.tokens = null;
@@ -372,10 +396,15 @@ const Site = (() => {
       if (a.elapsed === start && a.service.event !== 'none') begin(w, a.service.event);
       if (a.elapsed === start + 120) end(w);
       const m = metrics(w);
+      const x = (r.systems ??= X.fresh());
+      x.kwh += m.demand / 72000;
+      x.water += (m.water * m.it) / 72000;
+      x.grams += (m.carbon * m.demand) / 72000;
       a.service.expense += m.cost / 1000;
       a.service.energy += m.demand;
       a.service.it += m.it;
     }
+    X.tick(w, c, r, note);
     if (r.fault?.id === 'grid' && t - r.fault.start === hz) w.refresh();
     if (r.restoreAt && t >= r.restoreAt) {
       r.lost += Math.max(0, r.version - r.backup.version);
@@ -398,10 +427,14 @@ const Site = (() => {
     const a = w.s.career.active.service;
     if (!a) return null;
     const r = init(w);
-    const bonus = perfect && a.event !== 'none' ? Math.floor(base * 0.3) : 0;
+    const met = X.success(a.event, r.systems, plan(w));
+    const bonus = perfect && met && a.event !== 'none' ? Math.floor(base * 0.3) : 0;
     const expense = Math.min(base + bonus, Math.ceil(a.expense));
     return {
       event: a.event,
+      met,
+      systems: r.systems,
+      impact: tier(w) >= 10,
       bonus,
       expense,
       pue: a.energy / Math.max(1, a.it),
@@ -416,7 +449,9 @@ const Site = (() => {
       r = w.s.site;
     if (!r || !managed(w)) return '';
     if (r.missing) return r.backup ? 'Restore the snapshot' : 'Volume offline · No backup';
-    if (r.fault) return cases[r.fault.id][1];
+    if (r.fault && !r.fault.fixed)
+      return cases[r.fault.id][1] + (r.fault.detail ? ' · ' + r.fault.detail : '');
+    if (w.branchLoad?.some((v) => v > X.rowLimit(c))) return 'Row overload · Check Capacity';
     if (shared(c) && r.io.length >= 4) return 'Storage queue · ' + r.io.length + ' jobs';
     const failed = w.s.log.findLast((e) => e.reason);
     return failed?.reason || '';
@@ -452,6 +487,7 @@ const Site = (() => {
     const r = s.site;
     for (let t = 0; t < 3 * hz; t++) lab.step();
     const baseline = lab.stats();
+    lab.advancedExercise = !!X.cases[id];
     begin(lab, id);
     s.log = [];
     let deficient = 0;
@@ -466,9 +502,19 @@ const Site = (() => {
         if (e.good) ok[e.k]++;
       }
     }
+    if (lab.advancedExercise) {
+      // Count the actual outage cohort, including packets still in flight.
+      lab.advancedExercise = false;
+      end(lab);
+      for (let t = 0; t < hz; t++) lab.step();
+      for (const k of [0, 1]) {
+        sent[k] = r.systems.sent[k];
+        ok[k] = r.systems.ok[k];
+      }
+    }
     const scores = sent.map((v, k) => (v ? Math.floor((100 * ok[k]) / v) : 0));
     const healthy = baseline.good && scores.every((n) => n >= 90) && deficient <= 10 && !r.missing;
-    const pass = healthy && (id !== 'loss' || !!r.recovered);
+    const pass = healthy && X.success(id, r.systems, plan(lab)) && (id !== 'loss' || !!r.recovered);
     const earned = pass && !w.s.qualifications?.includes(id);
     if (earned) {
       (w.s.qualifications ??= []).push(id);
@@ -483,6 +529,7 @@ const Site = (() => {
       pass,
       earned,
       scores,
+      systems: r.systems,
       deficient,
       peak: r.peak,
       lost: r.lost,
@@ -493,6 +540,8 @@ const Site = (() => {
     };
   }
   return {
+    X,
+    migrate,
     chapters,
     cases,
     release,

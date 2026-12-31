@@ -51,7 +51,7 @@ Check the hint for each target. If the network goes down in an outage test, patc
 
 ## Operations center
 
-Finish **First light**, then choose **Ops** or press **O**. Every work order completed, contract client won and first pass on a new Ops exercise counts toward your level. Existing saves receive credit for earlier wins. The campaign and live contracts share these unlocks. Surge and Fault hunt keep their own rules.
+Finish **First light**, then choose **Ops** or press **O**. Every work order completed, contract client won and first pass on a new Ops exercise counts toward the first six levels. From level six onward, pass an exercise in the newest tab to open the next one. Either Field service exercise unlocks Impact. Existing saves receive credit for earlier wins. The campaign and live contracts share these unlocks. Surge and Fault hunt keep their own rules.
 
 | Level | Tab | What you can do | Exercise |
 | --- | --- | --- | --- |
@@ -60,6 +60,11 @@ Finish **First light**, then choose **Ops** or press **O**. Every work order com
 | 3 | Network | Configure DNS, BGP, carriers, VLANs and switch roles | Carrier A down |
 | 4 | Plant | Choose generation, bus assignments and cooling | Utility loss, Bus A down |
 | 5 | Recovery | Assign zones, replicate writes, take snapshots and restore a volume | Zone A down, Volume loss |
+| 6 | Capacity | Move equipment between rows, choose branch circuit ratings and seal aisles | Demand surge |
+| 7 | Gateway | Patch another uplink, plan a standby and separate management traffic | Gateway outage |
+| 8 | Changes | Set rollout size, monitor client error budgets and roll back a release | Faulty release |
+| 9 | Repairs | Stage technicians and parts, detect leaks and isolate pipes | Hardware failure, Cooling leak |
+| 10 | Impact | Compare water use, energy, cost and carbon emissions | Water restriction |
 
 ### First maintenance window
 
@@ -70,13 +75,23 @@ Finish **First light**, then choose **Ops** or press **O**. Every work order com
 
 Each exercise runs a cold copy of the real floor at four web and two inference requests per second. The copy warms up for three seconds, then runs a six-second outage. Start with healthy service. Keep at least 90% of each service on time through the outage, with at most half a second of inadequate power. The volume loss exercise also requires a completed restore. Exercises run automatically, so use automatic restore for this one.
 
+### From a hall to a resilient site
+
+- **Capacity.** Upgrade the first fiber and switch to handle 12 requests per second. Check web and AI capacity separately. Select a circuit, then select a rack and an empty bay to redistribute load. Each overloaded row slows down in proportion to its available power. Open aisles get hotter above 7 kW. Sealed aisles prevent recirculation. To pass, stay within every branch rating and serve the doubled demand on time.
+- **Gateway.** Connect the gateway to a second switch. Give that switch a path to each service. The first uplink goes down for six seconds. With hot standby the backup takes over in 150 ms. Cold standby takes 1.6 seconds. An out-of-band management network allows early manual promotion in a live contract.
+- **Changes.** A canary exposes one in ten requests reaching the origin for two seconds. After that, the faulty build affects every origin request. Automatic rollback starts on the first failure. Separate management cuts recovery from 1.2 seconds to 200 ms. Check how many misses each client can still afford. Batch clients can retry work.
+- **Repairs.** The busiest rack fails. Service must recover and the repair must finish within two seconds. Add the crew and parts times together. In the leak exercise the busiest row loses power after 250 ms unless isolated first. Try an automatic valve, or build enough redundancy to serve customers from another row while a crew responds.
+- **Impact.** Wet cooling saves electricity while water is available. Hybrid cooling switches to a slower dry mode during restrictions. Dry cooling uses no water but adds heat and electrical load. Compare the modeled liters per IT kWh, grams of CO₂ equivalent per facility kWh and projected totals before committing.
+
+Advanced exercises score all requests that entered during the incident, including work still in the queue at the end. Requests have one second to finish. In a live demand surge, the extra 4 web and 2 AI requests per second must meet the same 90% target in addition to the signed clients' own requirements.
+
 ### Book an incident
 
 In **Watch**, select an incident and one of eight six-second cues for your next contract. Pick **Pause** if you want time to respond. The planned outage can overlap a customer's own event. Site settings lock while the shift runs. Rehearse before signing. The forecast assumes no manual intervention.
 
-During a live incident, open **Ops** to transfer a standby generator, switch to the second carrier or restore a snapshot. The incident log records the response. Rewind restores the site state along with the rest of the hall. Choose **No outage** between shifts to stop scheduling the incident.
+During a live incident, open **Ops** to transfer a standby generator, switch carriers, restore a snapshot, promote a standby gateway, roll back a build or isolate a leak. Resume the shift to let timed responses finish. The incident log records the response. Rewind restores the site state along with the rest of the hall. Choose **No outage** between shifts to stop scheduling the incident.
 
-Changing a site setting activates metered pricing. The estimate includes equipment leases and an energy charge of 0.75 credits per average facility kW over the shift. Settlement rounds up and caps the charge at base earnings plus the incident premium. Win all signed clients with a scheduled incident to earn **30% extra base pay** before costs. This stacks with the public traffic and multi-client bonuses. Check the receipt for actual cost, PUE, peak I/O queue, transit drops, lost writes and restore time.
+Changing a site setting activates metered pricing. The estimate includes equipment leases and an energy charge of 0.75 credits per average facility kW over the shift, or 0.92 with low-carbon power. Wet and hybrid cooling also incur a water charge. Resource totals cover 50 simulated seconds. These rates, timings and equipment limits are gameplay assumptions. Settlement rounds up and caps the charge at base earnings plus the incident premium. Win all signed clients and meet the scheduled incident target to earn **30% extra base pay** before costs. This stacks with the public traffic and multi-client bonuses. Check the receipt for actual cost, PUE, peak I/O queue, transit drops, lost writes and restore time.
 
 Campaign builds and exercises have no operating bill. **Release site services** returns site settings and assignments to defaults and ends metering. Undo restores the design. LTM, firewall and CDN settings are separate.
 
