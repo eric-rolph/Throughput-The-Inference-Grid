@@ -4,6 +4,7 @@
 
 | Looking for | Go to |
 | --- | --- |
+| Traffic pools, API tiers and private switches | [Local traffic manager](#local-traffic-manager) |
 | Daily challenge and six-wave runs | [Surge](#surge) |
 | Stars, latency and outage tests | [Work orders](#work-orders) |
 | Customers, pay and promotion | [Live contracts](#live-contracts) |
@@ -45,6 +46,31 @@ Every campaign work order awards up to three stars:
 Check the hint for each target. If the network goes down in an outage test, patch around the fault, or restore service and retry. Changes to the network carry into the next work order. After eight orders, keep the same hall for optional on-call stress tests.
 
 **Fault hunt** gives you a broken hall and a zero purchasing budget. Three incidents track personal bests in simulation time. Menus and pause stop the clock. On phones, start from Options.
+
+## Local traffic manager
+
+Open **LTM** in the hall or press **L**. Each virtual service on GW-01 has its own pool. The default policy follows the gateway's load balancer. Select **Least delay**, **Round robin** or **Primary** to override it for just one service. Changes apply to new requests. Undo reverses an edit, and **Reset LTM** restores shared switches, direct inference and default pools. Fault hunt keeps its original routing puzzles.
+
+**Active** workers share traffic. **Standby** workers take over when no active worker is reachable, powered on and accepting work. A busy but reachable worker stays active. **Out** excludes the worker from this service only. To reserve a GPU for inference, set it to Out under Render. Keep a second GPU in the render pool. Web caches serve repeat requests only.
+
+The diagram shows a proposed path, using an uncached request for Web. Orange marks the devices and links after the gateway that would leave the service without a route if they failed. Select a hop to inspect it. A surviving path may still be too slow. Use Dry run or a contract rehearsal to check performance.
+
+### Build a private inference service
+
+1. After First light, pause the hall. Leave GW-01, SW-01 and WEB-01 connected. Inspect the SW-01 to GPU-01 link and recycle it.
+2. Install a second switch. Patch it to WEB-01 and GPU-01. The web rack now has one connection on each side.
+3. Open **LTM → Fabric** and set SW-02 to **Private**. In **Inference**, choose **Via web API**. Verify that the path goes through WEB-01 to reach the private switch and GPU-01.
+4. Check **Trials → Private inference**. Every inference request now uses a web rack and an AI worker, plus the intervening switches and fiber. Upgrade the front end before taking a larger job.
+
+Shared switches accept direct and internal requests. Private switches carry internal traffic only. Keep a separate shared path for render jobs. Auto patch leaves private switches and their attached racks alone. A switch setting describes simulated traffic separation in this game.
+
+### Architecture trials
+
+After First light, test a copy of the campaign hall between shifts. Each case starts with empty queues at four web and two inference requests per second. After three seconds of warmup, each service needs at least 97% on time across the final five seconds, with sufficient power. A first pass earns one research chip per trial.
+
+- **Hot standby** checks a baseline and then takes the active AI worker offline. Keep one active worker and a reachable standby.
+- **Private inference** requires a web API, a private switch on the inference route and no direct route to an online AI worker.
+- **Switch redundancy** tests the healthy hall and each online switch outage separately. The test stops at the first failure.
 
 ## Live contracts
 
@@ -157,6 +183,7 @@ The model uses game-scale workloads, fixed request sizes and simplified power an
 | Undo the last edit within a work order | 0 or Ctrl Z |
 | Choose contracts, rehearse a shift, set automation, invest or rewind | C |
 | Open the research tree, place unlocked equipment or ship releases | R |
+| Local traffic manager | L |
 | Surge menu, Overdrive, Dry run | S, B, F |
 | Trace a request, show queues, heat or power | T, Q, H, P |
 | Pause, mute or open the guide | Space, M, ? |

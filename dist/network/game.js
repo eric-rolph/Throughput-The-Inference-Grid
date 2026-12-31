@@ -3,6 +3,7 @@
   const $ = (id) => document.getElementById(id),
     { Lab, kit, compute, hz, id, price, clamp, missions, mission, reserve, medals } = Network;
   const paths = {
+    routes: 'M3 2h6v6H3zM15 2h6v6h-6zM9 16h6v6H9zM6 8v4h12V8m-6 4v4',
     surge: 'M1 13h5l3-9 5 16 3-10 2 3h4',
     chip: 'M5 5h14v14H5z M9 9h6v6H9z M8 2v3m4-3v3m4-3v3M8 19v3m4-3v3m4-3v3M2 8h3m-3 4h3m-3 4h3M19 8h3m-3 4h3m-3 4h3',
     lock: 'M5 10h14v11H5z M8 10V7a4 4 0 1 1 8 0v3M12 14v3',
@@ -99,6 +100,7 @@
     write(slot, w.s);
     write('slot', slot);
   };
+  const trafficUI = TrafficUI(icon, g.src);
   const rush = SurgeUI(icon, action, fmt);
   const bestTimes = read('personalBests', [null, null, null]);
   const pop = $('modal'),
@@ -425,6 +427,9 @@
             }[w.s.dispatch] +
             '</p>'
           : '') +
+        (!hunting() && (n.type === 'edge' || Traffic.fabric(n) || compute(n))
+          ? action('deviceLtm', icon('routes') + (Traffic.fabric(n) ? 'Switch access' : 'Traffic pools'))
+          : '') +
         (w.has('modules') && ['switch', 'relay'].includes(n.type) ? action('copy', 'Copy pod layout') : '') +
         (w.has('cloud') && n.type === 'cache'
           ? action('inference', n.inference ? 'Disable AI inference' : 'Deploy AI on this cache')
@@ -502,6 +507,17 @@
     const s = w.stats();
     if (w.factor < 1)
       problems.push({ msg: 'Power shortfall', action: 'Use Eco on a rack or install a UPS.' });
+    if (!hunting() && Traffic.custom(w)) {
+      const services = w.s.career.active ? w.s.career.active.clients.map((c) => c.kind) : ['web', 'ai'];
+      for (const service of services)
+        if (!Traffic.choose(w, service, false, true))
+          problems.push({
+            msg: { web: 'Web', ai: 'AI', batch: 'Render' }[service] + ' pool unreachable',
+            action: 'Review pool membership, switch access and API paths.',
+            ltm: service,
+            rank: 250,
+          });
+    }
     const useful = (n) =>
       n.type === 'cpu' || n.type === 'gpu' || n.type === 'cache' || Research.hardware.includes(n.type);
     for (const n of w.all) {
@@ -676,6 +692,8 @@
           : 'Overtime · ' + (s.stage - 7),
     );
     const engaged = !!s.career.engaged;
+    $('ltm').hidden = hunting();
+    $('ltm').classList.toggle('active', Traffic.custom(w));
     $('contracts').hidden = hunting() || !s.wins.length;
     $('ticket').hidden = engaged || !!s.surge;
     $('wave').hidden = !s.surge;
@@ -1075,7 +1093,11 @@
           .map(
             (b) =>
               '<button class="jump" ' +
-              (b.uid ? 'data-focus="' + b.uid + '"' : 'data-action="power"') +
+              (b.ltm
+                ? 'data-pool="' + b.ltm + '"'
+                : b.uid
+                  ? 'data-focus="' + b.uid + '"'
+                  : 'data-action="power"') +
               '><span><b>' +
               b.msg +
               '</b><small>' +
@@ -1112,6 +1134,7 @@
         (prefs.reduced ? 'checked' : '') +
         '></label>' +
         action('guide', 'How to play') +
+        (hunting() ? '' : action('ltm', icon('routes') + ' Local traffic manager')) +
         action('surge', icon('surge') + (s.surge ? ' Surge menu' : ' Play Surge · Six waves')) +
         action('hunt', hunting() ? 'Fault hunt and campaign' : 'Play Fault hunt') +
         '<h3>Game modes</h3><a class="jump" id="encoreLink" href="' +
@@ -1139,6 +1162,7 @@
         '<h3>Live contracts · C</h3><p>After First light, stack clients for a bonus. Each pays separately and awards a research chip. Rehearse your hall, then use Build first to make changes. Amber renders share AI racks with violet inference. Keep client traffic moving while the factory runs.</p><p>Set Automation rules before a shift. Rewind restores the whole hall, including credits, to the start of a cue. A reload keeps your shift but clears rewind points. Return to Work orders between shifts.</p>' +
         '<h3>Research · R</h3><p>Every work order pays two chips. Pick a project and build it. The first time you reach each branch milestone you earn a bonus chip. Keep building between orders to run your production lines. Ship releases for credits, or stockpile two to deploy AI on caches.</p>' +
         '<h3>Keep requests moving</h3><p>Each link and device has a capacity in requests per second. A queue adds latency. Work orders allow one second per request. Contracts set their own deadlines. Failed requests leave the five-second window as you recover.</p>' +
+        '<h3>Local traffic manager · L</h3><p>Set different policies for web, inference and renders. Pick standby workers or dedicate GPUs to a single service. Route inference through a web API before the worker. In Fabric, use private switches for the back end. Trials award research chips after First light.</p>' +
         '<h3>Trace a request</h3><p>Choose Trace and switch between Web and AI at the bottom of the floor. The path shows the most recent request and how long it spent at each hop. Select a hop to inspect it.</p><h3>Build for failure</h3><p>Patch racks to two switches for redundancy. The gateway selects a path and a replica automatically. Inspect it to change the load balancer. Drain a rack to move new traffic away before maintenance.</p>' +
         '<h3>Balance your budget</h3><p>Clearing work orders funds the next build. Recycle gear to recover its cost. An overloaded power feed slows the whole hall. Hot racks throttle at 83°C. Cooling and UPS units need no fiber.</p>' +
         '<h3>Controls</h3><p>1–9 tools · 0 undo · Space pause · C contracts · R research · T trace · Q queues · H heat · P power · M mute · Esc cancel. Right-click to inspect. Select a device twice with Patch to open its settings.</p>' +
@@ -1279,9 +1303,46 @@
     pick('inspect');
     redraw();
   }
+  let poolTab = 'web';
+  function openTraffic(tab = poolTab, report = null) {
+    if (hunting()) return;
+    const scroll = page === 'ltm' && poolTab === tab ? pop.scrollTop : 0;
+    page = 'ltm';
+    poolTab = tab;
+    $('hover').hidden = true;
+    pointer = null;
+    pop.className = 'routing';
+    pop.innerHTML = trafficUI.render(w, tab, report);
+    if (!pop.open) pop.showModal();
+    pop.scrollTop = scroll;
+    if (report) pop.querySelector('.verdict')?.scrollIntoView({ block: 'nearest' });
+  }
+  function trafficAction(d) {
+    if (hunting()) return;
+    if (d.pool) return openTraffic(d.pool);
+    if (d.trial) {
+      const result = Traffic.challenge(w, d.trial);
+      if (result.earned) {
+        save();
+        sound.play('win');
+        update();
+      }
+      return openTraffic('tests', { id: d.trial, result });
+    }
+    const changed =
+      d.netreset !== undefined ? Traffic.reset(w) : Traffic.configure(w, +d.target, d.setting, d.value);
+    if (changed) {
+      detailKey = '';
+      redraw();
+      openTraffic();
+    }
+  }
   function act(k) {
     const n = w.by(g.selected);
     $('hover').hidden = true;
+    if (k === 'ltm') return openTraffic();
+    if (k === 'deviceLtm' && n)
+      return openTraffic(Traffic.fabric(n) ? 'fabric' : n.type === 'gpu' ? 'ai' : 'web');
     if (k === 'surge' || (k === 'plan' && w.s.surge)) return dialog('surge');
     if (k === 'waveResult') return dialog(k);
     if (k === 'resumeSurge') return switchLab(new Lab(read('surge')));
@@ -1411,6 +1472,7 @@
       d.rewind !== undefined
     )
       return marketAction(d);
+    if (d.pool || d.trial || d.setting || d.netreset !== undefined) return trafficAction(d);
     if (d.speed !== undefined) return speedTo(+d.speed);
     if (d.perk) return takePerk(d.perk);
     if (d.round !== undefined) {
@@ -1596,6 +1658,7 @@
       return;
     }
     const action = {
+      l: 'ltm',
       s: 'surge',
       f: 'forecast',
       b: 'fire',

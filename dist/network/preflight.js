@@ -5,6 +5,7 @@
 function preflight(lab) {
   const node = typeof module !== 'undefined' && module.exports;
   const { Lab, hz } = node ? require('./sim.js') : Network;
+  const traffic = node ? require('./traffic.js') : Traffic;
   const surge = node ? require('./surge.js') : Surge;
   const w = new Lab(lab.s),
     s = w.s,
@@ -54,11 +55,8 @@ function preflight(lab) {
   const rates = ok.map((v, k) => (sent[k] ? (100 * v) / sent[k] : 0));
   if (!pass)
     for (const [k, type] of ['cpu', 'gpu'].entries()) {
-      const paths = w.nodes.filter(
-        (n) => (n.type === type || (k && n.inference)) && w.connected.has(n.uid) && n.mode !== 'drain',
-      );
-      if (!paths.length)
-        flag(type, (k ? 'AI' : 'Web') + ' has no route', 'Enable a rack and patch it to a live switch.', 250);
+      if (!traffic.choose(w, k ? 'ai' : 'web', false, true))
+        flag(type, (k ? 'AI' : 'Web') + ' has no route', 'Check LTM pool membership and switch paths.', 250);
     }
   return {
     name: w.m[0],

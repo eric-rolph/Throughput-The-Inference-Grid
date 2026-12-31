@@ -6,6 +6,7 @@ const Network = (() => {
     cols = 7;
   const cjs = typeof module !== 'undefined' && module.exports;
   const surge = () => (cjs ? require('./surge.js') : Surge);
+  const traffic = () => (cjs ? require('./traffic.js') : Traffic);
   const tech = () => (cjs ? require('./research.js') : Research);
   const market = () => (cjs ? require('./contracts.js') : Contracts);
   const plant = () => (cjs ? require('./pipeline.js') : Pipeline);
@@ -407,12 +408,37 @@ const Network = (() => {
         this.neighbors.get(l.b).push([l, this.by(l.a)]);
       }
       for (const n of this.nodes) n.cooled = this.cooled(n);
+      // Public reachability stops at private switches. A dual-homed API
+      // worker can still reach an isolated back-end fabric through its other NIC.
       this.connected = new Set([1]);
-      for (const u of this.connected) {
-        const n = this.by(u);
-        if ((n.type !== 'edge' && !fabric(n)) || this.disabled(n)) continue;
-        for (const [l, v] of this.neighbors.get(u))
-          if (!this.disabled(v) && !this.disabled(l)) this.connected.add(v.uid);
+      const walk = (nodes, internal) => {
+        for (const uid of nodes) {
+          const n = this.by(uid);
+          if (
+            this.disabled(n) ||
+            (n.type !== 'edge' &&
+              !fabric(n) &&
+              !(
+                internal &&
+                n.type === 'cpu' &&
+                this.public.has(uid) &&
+                n.mode !== 'drain' &&
+                n.ltm?.api !== 'exclude'
+              ))
+          )
+            continue;
+          for (const [l, v] of this.neighbors.get(uid)) {
+            if (this.disabled(v) || this.disabled(l) || (!internal && v.ltm?.zone === 'private')) continue;
+            if (internal && n.type === 'edge') continue;
+            nodes.add(v.uid);
+          }
+        }
+      };
+      walk(this.connected, false);
+      this.public = this.connected;
+      if (this.ingress.ltm?.tier === 'api') {
+        this.connected = new Set(this.public);
+        walk(this.connected, true);
       }
     }
     fail(msg) {
@@ -435,15 +461,16 @@ const Network = (() => {
     undo() {
       const edit = this.edits.pop();
       if (!edit) return this.fail('No changes to undo.');
-      const parts = edit.design.map((n) => ({
-        tokens: 0,
-        used: 0,
-        load: 0,
-        queue: [],
-        ...(n.type === 'fiber' ? {} : { temp: 34 }),
-        ...this.by(n.uid),
-        ...n,
-      }));
+      // Copy only simulation state from the live device. Optional settings
+      // absent on the original (for example a fiber's off flag) must disappear.
+      const parts = edit.design.map((n) => {
+        const live = this.by(n.uid);
+        const part = { tokens: 0, used: 0, load: 0, queue: [], ...n };
+        if (n.type !== 'fiber') part.temp = 34;
+        if (live) for (const key of ['queue','tokens','load','used','temp','produced','clock','opsMode','sleep'])
+          if (key in live) part[key] = live[key];
+        return part;
+      });
       const keep = new Set(parts.map((n) => n.uid));
       for (const n of this.all) if (!keep.has(n.uid)) this.flush(n);
       Object.assign(this.s, {
@@ -638,41 +665,7 @@ const Network = (() => {
       return this.change('warning', this.label(part) + ' offline · Failover active');
     }
     route(kind, repeat, render = false) {
-      // Estimate arrival times through both switch fabrics and links. Reservations
-      // keep several simultaneous requests from piling onto a single replica.
-      const best = new Map([[1, { cost: 0, path: [1] }]]),
-        todo = new Set([1]);
-      const endpoints = [];
-      const wait = (n) => (n.queue.length + 1 + (this.reserved.get(n.uid) || 0) * 0.65) / this.rate(n);
-      while (todo.size) {
-        let u;
-        for (const k of todo) if (!u || best.get(k).cost < best.get(u).cost) u = k;
-        const from = best.get(u);
-        todo.delete(u);
-        for (const [l, n] of this.neighbors.get(u)) {
-          if (n.uid === 1 || this.disabled(n) || this.disabled(l) || n.mode === 'drain') continue;
-          if (
-            !fabric(n) &&
-            n.type !== (kind ? 'gpu' : 'cpu') &&
-            !(n.type === 'cache' && (kind ? !render && n.inference : repeat))
-          )
-            continue;
-          const cost = from.cost + wait(l) + wait(n);
-          if ((best.get(n.uid)?.cost ?? Infinity) <= cost) continue;
-          const entry = { cost, path: [...from.path, l.uid, n.uid], n };
-          best.set(n.uid, entry);
-          if (fabric(n)) todo.add(n.uid);
-          else if (!endpoints.includes(n.uid)) endpoints.push(n.uid);
-        }
-      }
-      let choices = endpoints.map((k) => best.get(k));
-      if (!choices.length) return null;
-      const hits = choices.filter((a) => !kind && a.n.type === 'cache' && a.cost < 1);
-      if (hits.length) choices = hits;
-      if (this.s.dispatch === 'least') choices.sort((a, b) => a.cost - b.cost);
-      else choices.sort((a, b) => a.n.uid - b.n.uid);
-      const pool = hits.length ? 2 : kind;
-      return choices[this.s.dispatch === 'round' ? this.s.rotation[pool]++ % choices.length : 0].path;
+      return traffic().choose(this, render ? 'batch' : kind ? 'ai' : 'web', repeat);
     }
     finish(p, ok) {
       if (p.production) return plant().finished(this, p, ok);

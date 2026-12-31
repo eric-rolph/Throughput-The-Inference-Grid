@@ -318,6 +318,22 @@ const Contracts = (() => {
     const [web, ai, batch] = a.loads[a.cue];
     if (mode === 'steady') return Math.max(1, batch);
     if (mode === 'burst') return Math.max(8, batch * 2, Math.ceil(b.backlog / 2));
+    const traffic = common ? require('./traffic.js') : Traffic;
+    if (traffic.custom(w)) {
+      // Reserve only the capacity shared with the active inference pool.
+      const pool = (service) => traffic.available(traffic.candidates(w, service), service).map((e) => e.n);
+      const render = pool('batch');
+      const capacity = (members) => members.reduce((total, n) => total + w.rate(n), 0);
+      const dedicated = capacity(pool('ai').filter((n) => !render.includes(n)));
+      const spare = capacity(render) - Math.max(0, ai - dedicated);
+      const uplinks = w
+        .adjacent(w.ingress)
+        .filter((l) => !traffic.privateSwitch(w.by(l.a === 1 ? l.b : l.a)));
+      return Math.max(
+        0,
+        Math.floor(Math.min(spare, Math.min(capacity(uplinks), w.rate(w.ingress)) - web - ai) + 1e-6),
+      );
+    }
     const free = w.nodes.filter((n) => w.connected.has(n.uid) && n.mode !== 'drain');
     const gpu = free.filter((n) => n.type === 'gpu').reduce((v, n) => v + w.rate(n), 0);
     const edge = free.filter((n) => n.inference).reduce((v, n) => v + w.rate(n), 0);

@@ -7,6 +7,9 @@ const Forecast = (() => {
   const inference = (n) => n.type === 'gpu' || (n.type === 'cache' && n.inference);
 
   function noRoute(w, ai, batch = false) {
+    const traffic = cjs ? require('./traffic.js') : Traffic;
+    if (traffic.custom(w) && !traffic.choose(w, batch ? 'batch' : ai ? 'ai' : 'web', false, true))
+      return 'Check the ' + (batch ? 'render' : ai ? 'inference' : 'web') + ' pool and switch access in LTM';
     const failed = w.by(w.s.trial);
     if (failed && failed.type !== 'cool') return 'Add a backup path around ' + w.label(failed);
     const rack = w.nodes.find((n) => (batch ? n.type === 'gpu' : ai ? inference(n) : n.type === 'cpu'));
@@ -61,7 +64,8 @@ const Forecast = (() => {
     const gpu = w.nodes.find(
       (n) => n.type === 'gpu' && !w.disabled(n) && n.mode !== 'drain' && w.connected.has(n.uid),
     );
-    if (!gpu) return noRoute(w, true, true);
+    const traffic = cjs ? require('./traffic.js') : Traffic;
+    if (!gpu || !traffic.choose(w, 'batch', false, true)) return noRoute(w, true, true);
     if (program[active.cue] === 'hold') return 'Release held work to ' + gpu.name;
     return 'Free batch capacity on ' + gpu.name;
   }

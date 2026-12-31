@@ -79,14 +79,40 @@ const Ops = (() => {
     const racks = w.nodes.filter((n) => compute(n) && live(w, n));
     const base = (n) => w.rate({ ...n, opsMode: 'normal', temp: 34 }) / (w.powerFactor || 1);
     const capacity = (type) => racks.filter((n) => n.type === type).reduce((v, n) => v + base(n), 0);
+    const traffic = cjs ? require('./traffic.js') : Traffic;
+    const managed = traffic.custom(w);
+    const pools = {};
+    if (managed)
+      for (const service of ['web', 'api', 'ai', 'batch']) {
+        const choices =
+          service === 'api'
+            ? traffic.tiered(w)
+              ? traffic.frontEnds(w)
+              : []
+            : traffic.candidates(w, service);
+        const nodes = traffic.available(choices, service).map((e) => e.n);
+        pools[service] = { nodes, total: nodes.reduce((sum, n) => sum + base(n), 0) };
+      }
+    const caches = managed
+      ? traffic
+          .available(traffic.candidates(w, 'web', true), 'web')
+          .map((e) => e.n)
+          .filter((n) => n.type === 'cache')
+      : [];
     const cpu = capacity('cpu'),
       gpu = capacity('gpu'),
-      cache = capacity('cache');
+      cache = managed ? caches.reduce((sum, n) => sum + base(n), 0) : capacity('cache');
     const repeat = active.clients?.find((client) => client.kind === 'web')?.repeat ?? 0.3;
     // Include deferred inference batches when reserving headroom. Use real
     // measured traffic too, as a preferred replica can receive an uneven share.
     function forecast(n, [web, ai, batch = 0]) {
       const hits = Math.min(cache, web * repeat);
+      if (managed) {
+        const share = (service, rate) => (pools[service].nodes.includes(n) ? rate / pools[service].total : 0);
+        if (n.type === 'cpu') return share('web', web - hits) + share('api', ai);
+        if (n.type === 'gpu') return share('ai', ai) + share('batch', batch);
+        return (caches.includes(n) ? hits / cache : 0) + share('ai', ai);
+      }
       if (n.type === 'cpu') return (web - hits) / cpu;
       if (n.type === 'gpu') return (ai + batch) / gpu;
       return (hits + (n.inference ? Math.max(0, ai + batch - gpu) : 0)) / cache;
@@ -264,7 +290,8 @@ const Ops = (() => {
       const print = w.s.research.print;
       if (!print?.cells?.some((p) => p?.type === n.type && p.mode !== 'drain')) continue;
       const uplink = w.nodes.some(
-        (v) => ['edge', 'switch', 'relay'].includes(v.type) && live(w, v) && w.adjacent(v).length < w.ports(v),
+        (v) =>
+          ['edge', 'switch', 'relay'].includes(v.type) && live(w, v) && w.adjacent(v).length < w.ports(v),
       );
       if (!uplink) continue;
       const plan = placement(w, bays);
