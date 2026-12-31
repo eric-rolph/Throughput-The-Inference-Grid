@@ -20,6 +20,11 @@ function preflight(lab) {
     if ((problems.get(key)?.rank ?? -1) < rank) problems.set(key, { key, label, action, rank });
   };
   const record = () => {
+    if (w.ingress.perimeter) {
+      const edge = node ? require('./edge.js') : Edge;
+      const issue = edge.issue(w, ['web', 'ai']);
+      if (issue) flag('edge', 'Firewall', issue, 260);
+    }
     if (w.factor < 1) {
       const gap = w.watts - w.capacity;
       flag('power', gap + ' kW short', 'Install a UPS or switch a rack to Eco.', 300 + gap);

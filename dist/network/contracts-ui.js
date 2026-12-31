@@ -207,6 +207,22 @@ function ContractsUI(icon, action, src) {
       '</div>'
     );
   }
+  function edgeSummary(result) {
+    const e = result.perimeter;
+    return e
+      ? '<p>CDN ' +
+          e.hits +
+          ' hits · ' +
+          e.blocked +
+          '/' +
+          e.noise +
+          ' unwanted blocked · ' +
+          (e.denied + e.overload) +
+          ' customer drops at firewall · Public bonus +' +
+          money(result.publicBonus) +
+          '</p>'
+      : '';
+  }
   function report(f) {
     if (f.error) return '<p>' + f.error + '</p>';
     const issue = f.cues.findIndex((s) => s.issue);
@@ -214,6 +230,7 @@ function ContractsUI(icon, action, src) {
       '<div class="forecast">' +
       title('Rehearsal · ' + money(f.paid), 'Auto spend ' + money(f.spent)) +
       scores(f) +
+      edgeSummary(f) +
       '<p>' +
       (issue < 0 ? 'No bottleneck detected' : 'Cue ' + (issue + 1) + ' · ' + f.cues[issue].issue) +
       ' · Your hall is unchanged.</p></div>'
@@ -227,7 +244,9 @@ function ContractsUI(icon, action, src) {
       n = c.selection.length;
     const selected = b.offers.filter((o) => c.selection.includes(o.kind)),
       base = selected.reduce((s, o) => s + o.pay, 0);
-    const max = base + Math.floor(base * (n - 1) * 0.1);
+    const exposed = Edge.settings(w).feed === 'public';
+    const eligible = exposed && selected.some((o) => o.kind !== 'batch');
+    const max = base + Math.floor(base * (n - 1) * 0.1) + (eligible ? Math.floor(base * 0.15) : 0);
     const tier =
       '<div class="tier">' +
       button('lower', '−', '', !!a || !c.level) +
@@ -249,6 +268,13 @@ function ContractsUI(icon, action, src) {
       '</div>' +
       goalPanel(a ? M.progress(w) : f?.goal || M.requirement(c), !!a, c.level === 12) +
       timeline(w, b, f) +
+      (exposed
+        ? '<p>Public · 6 unwanted requests/s · ' +
+          (eligible
+            ? 'Block 95% and win all for +15% base pay'
+            : 'Include Web or Inference for the public bonus') +
+          '</p>'
+        : '') +
       (f ? report(f) : '') +
       (err ? '<p class="flag">' + err + '</p>' : '') +
       (a
@@ -428,6 +454,7 @@ function ContractsUI(icon, action, src) {
       c.streak +
       ' streak</span></div>' +
       scores(r) +
+      edgeSummary(r) +
       goalPanel(r.goal, true, r.level === 12) +
       '<p>Stack bonus +' +
       money(r.bonus) +

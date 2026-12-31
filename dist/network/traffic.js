@@ -3,6 +3,7 @@
 // Virtual services live on GW-01. Policies are immutable per edit so the
 // normal hall undo stack and contract checkpoints can restore them.
 const Traffic = (() => {
+  const edge = () => (typeof module === 'undefined' ? Edge : require('./edge.js'));
   const services = ['web', 'ai', 'batch'];
   const fabric = (n) => n.type === 'switch' || n.type === 'relay';
   const member = (n, service) => {
@@ -122,6 +123,7 @@ const Traffic = (() => {
   function audit(w, service) {
     const Lab = w.constructor;
     const copy = new Lab(w.s);
+    if (edge().settings(copy)[service] === 'deny') return { path: null, failures: [], denied: true };
     const path = choose(copy, service, false, true);
     const failures = [];
     if (!path) return { path, failures };
@@ -138,6 +140,10 @@ const Traffic = (() => {
   }
 
   const challenges = {
+    launch: [
+      'Public launch',
+      'Test 10 web and 2 AI requests per second plus 6 unwanted requests. Block all unwanted traffic and serve at least 32 web requests from the CDN in 8 seconds.',
+    ],
     reserve: [
       'Hot standby',
       'Set one AI worker to Standby. Keep service up when the active worker goes offline.',
@@ -165,6 +171,11 @@ const Traffic = (() => {
       return { pass: false, message: 'Run tests between shifts after First light.' };
     const trial = new w.constructor(w.s);
     const s = trial.s;
+    const launch = id === 'launch';
+    edge().reset(trial);
+    if (launch) {
+      trial.ingress.perimeter = { ...edge().settings(trial), feed: 'public' };
+    } else if (trial.ingress.perimeter) trial.ingress.perimeter.feed = 'normal';
     s.career.engaged = false;
     Object.assign(s, {
       stage: 0,
@@ -203,6 +214,7 @@ const Traffic = (() => {
     const results = [];
     for (const fault of cases) {
       const test = new w.constructor(s);
+      test.edgeDrill = launch;
       test.s.trial = fault?.uid ?? null;
       test.refresh();
       const path = choose(test, 'ai', false, true);
@@ -215,11 +227,23 @@ const Traffic = (() => {
       for (let tick = 0; tick < 160; tick++) test.step();
       const stats = test.stats();
       const scores = stats.ok.map((n, k) => (stats.sent[k] ? (100 * n) / stats.sent[k] : 0));
-      const pass = scores.every((score) => score >= 97) && test.factor >= 1;
-      results.push({ fault: fault?.name, pass, scores, p95: stats.p95, power: test.factor < 1 });
+      const report = launch ? edge().stats(test) : null;
+      const protectedLaunch = !launch || (report.blocked === 48 && report.hits >= 32);
+      const pass = protectedLaunch && scores.every((score) => score >= 97) && test.factor >= 1;
+      results.push({ fault: fault?.name, report, pass, scores, p95: stats.p95, power: test.factor < 1 });
       if (!pass) break;
     }
     const pass = results.every((result) => result.pass);
+    const report = results[0].report;
+    const hint = report?.denied
+      ? 'Allow both services through the firewall'
+      : report?.overload
+        ? 'Upgrade GW-01 for more firewall capacity'
+        : report && report.blocked < 48
+          ? 'Inspect Web and Inference in Edge'
+          : report && report.hits < 32
+            ? 'Enable the CDN and keep the origin online'
+            : 'Load test failed';
     const earned = pass && !w.s.certificates?.includes(id);
     if (earned) {
       (w.s.certificates ??= []).push(id);
@@ -229,7 +253,7 @@ const Traffic = (() => {
       pass,
       earned,
       results,
-      message: earned ? 'Certified · +1 research chip' : pass ? 'Verified again' : 'Load test failed',
+      message: earned ? 'Certified · +1 research chip' : pass ? 'Verified again' : hint,
     };
   }
 

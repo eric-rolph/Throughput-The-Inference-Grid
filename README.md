@@ -19,6 +19,8 @@ Some of the equipment you place: switch, web rack, AI rack, cache, cooling and b
 
 **[Local traffic manager](docs/DATA_CENTER.md#local-traffic-manager)** opens with `L`. Reserve a GPU for live inference, route requests through a web API and test how the hall handles a failed switch.
 
+**[Firewall and CDN](docs/DATA_CENTER.md#firewall-and-cdn)** opens with `E`. Filter public traffic, serve repeat requests upstream and rehearse a shift for a 15% bonus.
+
 ## Five games
 
 | Game | What you do | Guide |

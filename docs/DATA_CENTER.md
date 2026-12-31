@@ -4,6 +4,7 @@
 
 | Looking for | Go to |
 | --- | --- |
+| Firewall rules, CDN capacity and public traffic | [Firewall and CDN](#firewall-and-cdn) |
 | Traffic pools, API tiers and private switches | [Local traffic manager](#local-traffic-manager) |
 | Daily challenge and six-wave runs | [Surge](#surge) |
 | Stars, latency and outage tests | [Work orders](#work-orders) |
@@ -66,11 +67,51 @@ Shared switches accept direct and internal requests. Private switches carry inte
 
 ### Architecture trials
 
-After First light, test a copy of the campaign hall between shifts. Each case starts with empty queues at four web and two inference requests per second. After three seconds of warmup, each service needs at least 97% on time across the final five seconds, with sufficient power. A first pass earns one research chip per trial.
+After First light, test a copy of the campaign hall between shifts. Each case starts with empty queues. Standard trials use four web and two inference requests per second. After three seconds of warmup, each service needs at least 97% on time across the final five seconds, with sufficient power. A first pass earns one research chip per trial.
 
+- **Public launch** tests ten web and two inference requests per second alongside six unwanted requests. See [Firewall and CDN](#firewall-and-cdn).
 - **Hot standby** checks a baseline and then takes the active AI worker offline. Keep one active worker and a reachable standby.
 - **Private inference** requires a web API, a private switch on the inference route and no direct route to an online AI worker.
 - **Switch redundancy** tests the healthy hall and each online switch outage separately. The test stops at the first failure.
+
+## Firewall and CDN
+
+Press **E** or select **LTM → Edge**. The gateway applies firewall policy first. The content delivery network (CDN) can then answer repeat web requests before they enter your hall. The LTM distributes the remaining work to your racks. Existing halls start with open services, standard traffic and the CDN off.
+
+### Choose a firewall rule
+
+| Rule | What reaches the CDN and hall | When to use it |
+| --- | --- | --- |
+| Open | All requests for the service | Standard traffic, or a service that needs no filtering |
+| Inspect | Customer requests within the shared inspection limit | Public Web and Inference |
+| Deny | Nothing for this service, including repeat hits | Close an unused service |
+
+Inspection draws 1 kW total. Every inspected request uses the shared firewall budget, including unwanted traffic. The limit follows GW-01's capacity. At full power it starts at 20 requests per second. A one-second reserve absorbs short bursts. Excess requests drop. Check the counters in Edge and upgrade the gateway before accepting a larger workload.
+
+**Public** unlocks after First light. Choose it before a shift. Four unwanted web requests and two unwanted inference requests arrive each second. Unfiltered traffic competes for capacity and generates heat. Only customers count toward service targets and training data. Win all signed clients, include Web or Inference and block at least 95% of unwanted requests to earn **15% extra base pay**. Rehearsal and settlement show the extra credits separately. A shift locks the traffic mix but you can still change the rules.
+
+### Decide where to cache
+
+- A **local cache** uses a bay and power. It handles repeats after they cross your uplink. Recorders can sample replies inside the hall.
+- The **CDN** reserves 6 hits per second for 90 credits or 16 for 220. Change plans or switch it off to recover the previous cost. The first on-time repeat from the hall primes the cache for 12 seconds. Hits take 50 ms and bypass the hall. New content, expired entries and overflow use the normal web pool. Inference and renders always need workers.
+- **Purge** clears the cached copy and cancels pending fills. New orders, waves and shifts start cold. A warm cache can briefly serve repeats during an outage. It cannot restore the origin or earn credit for a physical uplink, rack or dataset.
+
+### Run a public launch
+
+After First light, set Web and Inference to **Inspect** and select the 90-credit CDN. Try **LTM → Trials → Public launch**. The test exposes a copy of your hall to public traffic, even if you keep Standard selected. It checks all 48 unwanted requests and requires at least 32 CDN hits. Then try a live contract with Public enabled. Compare the rehearsal with Standard before you commit.
+
+### Check the whole design
+
+| Operational question | Where to check |
+| --- | --- |
+| Can customers reach the service? | Check Edge denials, LTM pool membership and the request trace. |
+| Can a component fail safely? | Look for orange hops, then test switch loss and worker failover in Trials. |
+| Is the origin still fast when the cache expires? | Purge during a work order and watch gateway queues and P95 latency. |
+| Can the plant carry a peak? | Compare Load, Heat and Power. Check the contract timeline for power dips and cooling failures. |
+| Are releases falling behind? | Check recorder inputs, shared links and the render schedule. Offloading web traffic can reduce training samples. |
+| Will the shift pay for the build? | Rehearse the signed mix, review automatic purchases and compare payout with net build cost. |
+
+
 
 ## Live contracts
 
@@ -164,7 +205,7 @@ Complete 100 AI requests on caches to make rows E and F available for purchase. 
 
 ## Engineering model
 
-- **Requests.** The simulator runs at 20 ticks per second. A request queues at the gateway, each fiber link, each switch and the destination. The route planner estimates delay from the work already queued and the requests still in transit.
+- **Requests.** The simulator runs at 20 ticks per second. A request that reaches the hall queues at the gateway, each fiber link, each switch and the destination. The route planner estimates delay from the work already queued and the requests still in transit.
 - **Outages.** An outage can drop requests on its path. New requests find surviving paths.
 - **Replicas.** Inspect the gateway to change how it selects them: least estimated delay, round robin or a preferred primary.
 - **Caches.** A cache can serve repeated web requests. Uncached work still needs a web rack.
@@ -184,6 +225,7 @@ The model uses game-scale workloads, fixed request sizes and simplified power an
 | Choose contracts, rehearse a shift, set automation, invest or rewind | C |
 | Open the research tree, place unlocked equipment or ship releases | R |
 | Local traffic manager | L |
+| Firewall and CDN | E |
 | Surge menu, Overdrive, Dry run | S, B, F |
 | Trace a request, show queues, heat or power | T, Q, H, P |
 | Pause, mute or open the guide | Space, M, ? |

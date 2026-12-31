@@ -37,6 +37,9 @@ def run(browser, width, height):
     def tab(name):
         press(f'#modal nav [data-pool="{name}"]')
 
+    def edge(key,value):
+        press(f'#modal [data-perimeter="{key}"][data-value="{value}"]')
+
     try:
         page.goto(url, timeout=30000)
         page.evaluate('document.fonts.ready')
@@ -46,7 +49,50 @@ def run(browser, width, height):
         press('[data-speed="4"]')
         press('#modal [data-action="next"]')
         press('[data-speed="0"]')
-        press('#ltm')
+        if phone:
+            press('#ltm')
+            tab('edge')
+        else:
+            page.keyboard.press('e')
+        edge('feed','public')
+        edge('web','inspect')
+        edge('ai','deny')
+        tab('ai')
+        expect(modal.locator('.noRoute')).to_contain_text('Firewall denies')
+        press('.noRoute [data-pool="edge"]')
+        edge('ai','inspect')
+        edge('cdn','metro')
+        snap('edge')
+        assert modal.locator('.policy button').evaluate_all(
+            'els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)'
+        )
+        press('#modal .jump[data-pool="tests"]')
+        press('[data-trial="launch"]')
+        expect(modal.locator('.passed')).to_contain_text('48/48 blocked')
+        snap('launch')
+        if width != 320:
+            press('#modal footer .cta')
+            press('#contracts')
+            press('#modal [data-offer="ai"]')
+            press('#modal [data-market="rehearse"]')
+            expect(modal.locator('.forecast')).to_contain_text('Public bonus +46 cr')
+            snap('estimate')
+            press('#modal [data-market="start"]')
+            press('[data-speed="4"]')
+            expect(modal.locator('.receipt')).to_be_visible(timeout=40000)
+            expect(modal.locator('.receipt')).to_contain_text('288/288 unwanted blocked')
+            expect(modal.locator('.receipt')).to_contain_text('Public bonus +46 cr')
+            expect(modal.locator('.winnings strong')).to_have_text('+356 cr')
+            snap('receipt')
+            press('#modal nav [data-market="board"]')
+            press('#modal [data-market="build"]')
+            press('#shift [data-market="leave"]')
+            press('#ltm')
+        tab('edge')
+        edge('feed','normal')
+        edge('cdn','off')
+        edge('ai','open')
+        edge('web','open')
         tab('ai')
         snap('direct')
         press('[data-setting="tier"][data-value="api"]')

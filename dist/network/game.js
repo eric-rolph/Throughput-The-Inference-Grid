@@ -3,6 +3,8 @@
   const $ = (id) => document.getElementById(id),
     { Lab, kit, compute, hz, id, price, clamp, missions, mission, reserve, medals } = Network;
   const paths = {
+    shield: 'M12 2 3 6v6q0 6 9 10 9-4 9-10V6z M8 12l3 3 5-6',
+    globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20',
     routes: 'M3 2h6v6H3zM15 2h6v6h-6zM9 16h6v6H9zM6 8v4h12V8m-6 4v4',
     surge: 'M1 13h5l3-9 5 16 3-10 2 3h4',
     chip: 'M5 5h14v14H5z M9 9h6v6H9z M8 2v3m4-3v3m4-3v3M8 19v3m4-3v3m4-3v3M2 8h3m-3 4h3m-3 4h3M19 8h3m-3 4h3m-3 4h3',
@@ -427,6 +429,7 @@
             }[w.s.dispatch] +
             '</p>'
           : '') +
+        (!hunting() && n.type === 'edge' ? action('perimeter', icon('shield') + ' Firewall & CDN') : '') +
         (!hunting() && (n.type === 'edge' || Traffic.fabric(n) || compute(n))
           ? action('deviceLtm', icon('routes') + (Traffic.fabric(n) ? 'Switch access' : 'Traffic pools'))
           : '') +
@@ -507,6 +510,10 @@
     const s = w.stats();
     if (w.factor < 1)
       problems.push({ msg: 'Power shortfall', action: 'Use Eco on a rack or install a UPS.' });
+    if (!hunting() && Edge.active(w)) {
+      const issue = Edge.issue(w, w.s.career.active?.clients.map((c) => c.kind) ?? ['web', 'ai']);
+      if (issue) problems.push({ msg: 'Edge traffic', action: issue, ltm: 'edge', rank: 275 });
+    }
     if (!hunting() && Traffic.custom(w)) {
       const services = w.s.career.active ? w.s.career.active.clients.map((c) => c.kind) : ['web', 'ai'];
       for (const service of services)
@@ -634,7 +641,9 @@
       '<button class="service" data-action="channel">' +
         (index ? 'AI' : 'Web') +
         ' ⇄</button>' +
-        (route || '<span>' + (tr ? 'No live route' : 'Waiting for a request') + '</span>') +
+        (tr?.edge
+          ? '<button data-pool="edge">' + (tr.edge === 'CDN' ? 'CDN hit · 50 ms' : tr.edge) + '</button>'
+          : route || '<span>' + (tr ? 'No live route' : 'Waiting for a request') + '</span>') +
         (tr?.path.length ? '<b>' + (tr.ok ? tr.latency + 'ms' : 'Dropped') + '</b>' : '') +
         action('probe', icon('close'), 'xtrace'),
     );
@@ -693,7 +702,7 @@
     );
     const engaged = !!s.career.engaged;
     $('ltm').hidden = hunting();
-    $('ltm').classList.toggle('active', Traffic.custom(w));
+    $('ltm').classList.toggle('active', Traffic.custom(w) || Edge.active(w));
     $('contracts').hidden = hunting() || !s.wins.length;
     $('ticket').hidden = engaged || !!s.surge;
     $('wave').hidden = !s.surge;
@@ -1134,6 +1143,7 @@
         (prefs.reduced ? 'checked' : '') +
         '></label>' +
         action('guide', 'How to play') +
+        (hunting() ? '' : action('perimeter', icon('shield') + ' Firewall & CDN')) +
         (hunting() ? '' : action('ltm', icon('routes') + ' Local traffic manager')) +
         action('surge', icon('surge') + (s.surge ? ' Surge menu' : ' Play Surge · Six waves')) +
         action('hunt', hunting() ? 'Fault hunt and campaign' : 'Play Fault hunt') +
@@ -1162,6 +1172,7 @@
         '<h3>Live contracts · C</h3><p>After First light, stack clients for a bonus. Each pays separately and awards a research chip. Rehearse your hall, then use Build first to make changes. Amber renders share AI racks with violet inference. Keep client traffic moving while the factory runs.</p><p>Set Automation rules before a shift. Rewind restores the whole hall, including credits, to the start of a cue. A reload keeps your shift but clears rewind points. Return to Work orders between shifts.</p>' +
         '<h3>Research · R</h3><p>Every work order pays two chips. Pick a project and build it. The first time you reach each branch milestone you earn a bonus chip. Keep building between orders to run your production lines. Ship releases for credits, or stockpile two to deploy AI on caches.</p>' +
         '<h3>Keep requests moving</h3><p>Each link and device has a capacity in requests per second. A queue adds latency. Work orders allow one second per request. Contracts set their own deadlines. Failed requests leave the five-second window as you recover.</p>' +
+        '<h3>Firewall and CDN · E</h3><p>Choose Edge in LTM. Inspect unwanted public traffic before it takes up rack and fiber capacity. Deny closes a service for everyone. CDN hits serve repeat web requests in 50 ms, bypassing local queues and recorders. Public traffic is optional after First light. Try the Public launch trial before signing a contract.</p>' +
         '<h3>Local traffic manager · L</h3><p>Set different policies for web, inference and renders. Pick standby workers or dedicate GPUs to a single service. Route inference through a web API before the worker. In Fabric, use private switches for the back end. Trials award research chips after First light.</p>' +
         '<h3>Trace a request</h3><p>Choose Trace and switch between Web and AI at the bottom of the floor. The path shows the most recent request and how long it spent at each hop. Select a hop to inspect it.</p><h3>Build for failure</h3><p>Patch racks to two switches for redundancy. The gateway selects a path and a replica automatically. Inspect it to change the load balancer. Drain a rack to move new traffic away before maintenance.</p>' +
         '<h3>Balance your budget</h3><p>Clearing work orders funds the next build. Recycle gear to recover its cost. An overloaded power feed slows the whole hall. Hot racks throttle at 83°C. Cooling and UPS units need no fiber.</p>' +
@@ -1320,6 +1331,13 @@
   function trafficAction(d) {
     if (hunting()) return;
     if (d.pool) return openTraffic(d.pool);
+    if (d.perimeter) {
+      if (d.perimeter === 'purge') Edge.invalidate(w);
+      else if (!Edge.configure(w, d.perimeter, d.value)) return events();
+      detailKey = '';
+      redraw();
+      return openTraffic('edge');
+    }
     if (d.trial) {
       const result = Traffic.challenge(w, d.trial);
       if (result.earned) {
@@ -1340,6 +1358,7 @@
   function act(k) {
     const n = w.by(g.selected);
     $('hover').hidden = true;
+    if (k === 'perimeter') return openTraffic('edge');
     if (k === 'ltm') return openTraffic();
     if (k === 'deviceLtm' && n)
       return openTraffic(Traffic.fabric(n) ? 'fabric' : n.type === 'gpu' ? 'ai' : 'web');
@@ -1472,7 +1491,7 @@
       d.rewind !== undefined
     )
       return marketAction(d);
-    if (d.pool || d.trial || d.setting || d.netreset !== undefined) return trafficAction(d);
+    if (d.pool || d.perimeter || d.trial || d.setting || d.netreset !== undefined) return trafficAction(d);
     if (d.speed !== undefined) return speedTo(+d.speed);
     if (d.perk) return takePerk(d.perk);
     if (d.round !== undefined) {
@@ -1659,6 +1678,7 @@
     }
     const action = {
       l: 'ltm',
+      e: 'perimeter',
       s: 'surge',
       f: 'forecast',
       b: 'fire',

@@ -6,6 +6,7 @@ const Network = (() => {
     cols = 7;
   const cjs = typeof module !== 'undefined' && module.exports;
   const surge = () => (cjs ? require('./surge.js') : Surge);
+  const edge = () => (cjs ? require('./edge.js') : Edge);
   const traffic = () => (cjs ? require('./traffic.js') : Traffic);
   const tech = () => (cjs ? require('./research.js') : Research);
   const market = () => (cjs ? require('./contracts.js') : Contracts);
@@ -167,7 +168,7 @@ const Network = (() => {
       6,
       670,
       'Offload repeat web traffic to a cache.',
-      'Install a cache on a switch. Most requests now repeat. Check the gateway, the switch and both uplinks for queues. Raise cache capacity or deploy another if needed.',
+      'Install a cache on a switch. Most requests now repeat. CDN hits also count. Check the gateway, the switch and both uplinks for queues. Raise cache capacity or deploy another if needed.',
       'cache',
     ],
     [
@@ -362,7 +363,8 @@ const Network = (() => {
     draw(n) {
       if (this.disabled(n)) return 0;
       const multiplier = mode(n) === 'boost' ? 1.65 : mode(n) === 'eco' ? 0.62 : 1;
-      return Math.ceil(kit[n.type].watts * (1 + 0.46 * (n.level - 1)) * multiplier);
+      const inspection = n.type === 'edge' && n.perimeter && edge().inspecting(n.perimeter) ? 1 : 0;
+      return inspection + Math.ceil(kit[n.type].watts * (1 + 0.46 * (n.level - 1)) * multiplier);
     }
     cooled(n) {
       return this.nodes.some(
@@ -467,10 +469,22 @@ const Network = (() => {
         const live = this.by(n.uid);
         const part = { tokens: 0, used: 0, load: 0, queue: [], ...n };
         if (n.type !== 'fiber') part.temp = 34;
-        if (live) for (const key of ['queue','tokens','load','used','temp','produced','clock','opsMode','sleep'])
-          if (key in live) part[key] = live[key];
+        if (live)
+          for (const key of [
+            'queue',
+            'tokens',
+            'load',
+            'used',
+            'temp',
+            'produced',
+            'clock',
+            'opsMode',
+            'sleep',
+          ])
+            if (key in live) part[key] = live[key];
         return part;
       });
+      if (this.ingress.perimeter?.cdn !== parts[0].perimeter?.cdn) edge().invalidate(this);
       const keep = new Set(parts.map((n) => n.uid));
       for (const n of this.all) if (!keep.has(n.uid)) this.flush(n);
       Object.assign(this.s, {
@@ -668,6 +682,7 @@ const Network = (() => {
       return traffic().choose(this, render ? 'batch' : kind ? 'ai' : 'web', repeat);
     }
     finish(p, ok) {
+      if (p.noise) return;
       if (p.production) return plant().finished(this, p, ok);
       const latency = (this.s.time - p.born + 1) * 50;
       const good = p.client ? market().finish(this, p, ok, latency) : ok && latency <= 1000;
@@ -679,30 +694,53 @@ const Network = (() => {
           if (++r.edgeJobs === 100)
             this.events.push({ kind: 'upgrade', msg: '100 edge jobs · Rows E and F available' });
         }
-        if (this.has('capture')) plant().service(this, p);
+        if (p.fill !== undefined) edge().fill(this, p);
+        if (!p.edge && this.has('capture')) plant().service(this, p);
       } else this.s.drops++;
-      this.s.traces[p.k] = { ok, latency, good, path: p.path || [], waits: p.waits || [], tick: this.s.time };
-      this.s.log.push({ t: this.s.time, k: p.k, good, latency: ok ? latency : 0, cached: good && p.cached });
-      if (ok && this.s.time % 3 === 0) this.events.push({ kind: 'deliver', uid: p.path.at(-1) });
-    }
-    arrive(k, client) {
-      const s = this.s;
-      if (s.surge) s.surge.sent[k]++;
-      const repeat =
-        k === 0 &&
-        (client ? (s.serial++ * 37) % 100 < client.repeat * 100 : s.serial++ % 10 < (s.stage >= 4 ? 7 : 3));
-      const route = this.route(k, repeat, client?.kind === 'batch');
-      const p = {
-        born: s.time,
-        k,
-        path: route,
-        i: 0,
-        cached: !k && route && this.by(route.at(-1))?.type === 'cache',
+      this.s.traces[p.k] = {
+        edge: p.edge,
+        ok,
+        latency,
+        good,
+        path: p.path || [],
+        waits: p.waits || [],
+        tick: this.s.time,
       };
+      this.s.log.push({
+        t: this.s.time,
+        k: p.k,
+        good,
+        edge: p.edge,
+        latency: ok ? latency : 0,
+        cached: good && p.cached,
+      });
+      if (ok && !p.edge && this.s.time % 3 === 0) this.events.push({ kind: 'deliver', uid: p.path.at(-1) });
+    }
+    arrive(k, client, noise = false) {
+      const s = this.s;
+      if (s.surge && !noise) s.surge.sent[k]++;
+      const repeat =
+        !noise &&
+        k === 0 &&
+        (client
+          ? (s.serial++ * 37) % 100 < client.repeat * 100
+          : s.serial++ % 10 < (this.edgeDrill || s.stage >= 4 ? 7 : 3));
+      const p = { born: s.time, k, i: 0 };
+      if (noise) p.noise = true;
       if (client) {
         p.client = client.kind;
         p.cue = s.career.active.cue;
       }
+      if (this.ingress.perimeter) {
+        const decision = edge().admit(this, p, repeat);
+        if (decision) {
+          p.edge = decision;
+          p.cached = decision === 'CDN';
+          return this.finish(p, p.cached);
+        }
+      }
+      const route = (p.path = this.route(k, repeat, client?.kind === 'batch'));
+      p.cached = !k && route && this.by(route.at(-1))?.type === 'cache';
       if (!route) return this.finish(p, false);
       for (const u of route.slice(1)) this.reserved.set(u, (this.reserved.get(u) || 0) + 1);
       this.enqueue(p);
@@ -813,6 +851,7 @@ const Network = (() => {
       const s = this.s;
       if (Number.isInteger(s.incident)) return false;
       s.traces = [null, null];
+      edge().reset(this);
       s.stage++;
       s.cash += this.m[3];
       s.trial = null;
@@ -844,15 +883,17 @@ const Network = (() => {
             const k = p.path[i];
             this.reserved.set(k, (this.reserved.get(k) || 0) + 1);
           }
+      if (this.ingress.perimeter) edge().tick(this);
       if (s.career.active) market().arrivals(this);
       else
         for (const k of [0, 1]) {
-          s.arrivals[k] += this.m[1 + k];
+          s.arrivals[k] += this.edgeDrill && k === 0 ? 10 : this.m[1 + k];
           while (s.arrivals[k] >= hz) {
             s.arrivals[k] -= hz;
             this.arrive(k);
           }
         }
+      if (!s.career.active && this.ingress.perimeter) edge().background(this);
       const next = [];
       for (const n of this.all) {
         if (this.disabled(n)) continue;

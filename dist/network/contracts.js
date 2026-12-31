@@ -4,6 +4,7 @@
 const Contracts = (() => {
   const common = typeof module !== 'undefined' && module.exports;
   const offers = () => (common ? require('./offers.js') : Offers);
+  const edge = () => (common ? require('./edge.js') : Edge);
   const ops = () => (common ? require('./ops.js') : Ops);
   const hz = 20,
     cueTicks = 6 * hz,
@@ -143,6 +144,7 @@ const Contracts = (() => {
   }
   function clearTraffic(w) {
     const s = w.s;
+    edge().reset(w);
     s.log = [];
     s.history = [];
     s.traces = [null, null];
@@ -359,6 +361,7 @@ const Contracts = (() => {
       }
       if (client.kind === 'batch') batch = client;
     }
+    if (w.ingress.perimeter) edge().background(w);
     // A request from a backstage job uses the same AI rack, switch,
     // gateway and fibers as a caption. Deferred work has a finite deadline.
     const pressure = w.all.some((n) => n.queue.length >= (n.type === 'fiber' ? 3 : 4)) || w.factor < 0.94;
@@ -386,7 +389,7 @@ const Contracts = (() => {
     const cue = a.timeline[p.cue];
     if (good) {
       client.good++;
-      if (a.goal) {
+      if (a.goal && !p.edge) {
         const s = a.samples,
           link = p.path[1],
           row = w.by(p.path.at(-1)).y;
@@ -522,7 +525,16 @@ const Contracts = (() => {
     const passed = perfect && (!goal || goal.met);
     const bonus =
       perfect && wins > 1 ? Math.floor(results.reduce((n, r) => n + r.pay, 0) * (wins - 1) * 0.1) : 0;
-    const paid = results.reduce((v, o) => v + o.earned, 0) + bonus;
+    const basePay = results.reduce((v, o) => v + o.earned, 0);
+    const perimeter = s.perimeterStats ?? null;
+    const publicBonus =
+      perfect &&
+      perimeter?.noise &&
+      perimeter.blocked * 100 >= perimeter.noise * 95 &&
+      results.some((r) => r.kind !== 'batch')
+        ? Math.floor(basePay * 0.15)
+        : 0;
+    const paid = basePay + bonus + publicBonus;
     const spent = a.cash + (s.research.income - a.income) - s.cash;
     const chips = wins + (perfect && wins === 3 ? 1 : 0);
     const projected = c.won + wins;
@@ -536,6 +548,8 @@ const Contracts = (() => {
       results,
       paid,
       bonus,
+      publicBonus,
+      perimeter,
       spent,
       chips,
       perfect,

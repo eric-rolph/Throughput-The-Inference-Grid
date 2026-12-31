@@ -433,6 +433,13 @@ const Hall = (() => {
         const compact = this.cw < 93 || el.classList.contains('stacked');
         tag.textContent =
           metric ||
+          (n.perimeter && state === 'Online' && !n.queue.length
+            ? n.perimeter.feed === 'public'
+              ? 'Public'
+              : n.perimeter.cdn !== 'off'
+                ? 'CDN'
+                : 'Firewall'
+            : '') ||
           (Traffic.privateSwitch(n) && state === 'Online' ? 'Private' : '') ||
           (Traffic.tiered(w) && n.type === 'cpu' && state === 'Online' && Traffic.role(n, 'api') !== 'exclude'
             ? 'API'

@@ -36,6 +36,13 @@ const Forecast = (() => {
 
   function measure(w, sample, compute) {
     const draw = w.watts;
+    if (w.ingress.perimeter && !sample.route) {
+      const edge = cjs ? require('./edge.js') : Edge;
+      sample.route = edge.issue(
+        w,
+        w.s.career.active.clients.map((c) => c.kind),
+      );
+    }
     const supply = w.capacity;
     sample.power = Math.max(draw, sample.power);
     sample.capacity = Math.min(supply, sample.capacity);
@@ -52,7 +59,8 @@ const Forecast = (() => {
     }
     for (let k = 0; k < w.s.traces.length; k++) {
       const trace = w.s.traces[k];
-      if (!sample.route && trace?.tick === w.s.time && !trace.path.length) sample.route = noRoute(w, k);
+      if (!sample.route && trace?.tick === w.s.time && !trace.edge && !trace.path.length)
+        sample.route = noRoute(w, k);
     }
   }
 
@@ -137,7 +145,15 @@ const Forecast = (() => {
     const { results, paid, spent, timeline } = career.last;
     const batchLost = results.some((r) => r.kind === 'batch' && !r.won);
     const cues = samples.map((sample, i) => report(sample, timeline[i], hz, batchLost));
-    return { cues, results, paid, spent, goal: career.last.goal };
+    return {
+      cues,
+      results,
+      paid,
+      spent,
+      goal: career.last.goal,
+      publicBonus: career.last.publicBonus,
+      perimeter: career.last.perimeter,
+    };
   }
 
   return { run };

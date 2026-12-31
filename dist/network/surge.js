@@ -88,6 +88,7 @@ const Surge = (() => {
     });
     for (const n of w.all) Object.assign(n, { tokens: 0, used: 0, load: 0, queue: [] });
     for (const n of w.nodes) n.temp = 34;
+    delete s.perimeterStats;
     w.pulses = [];
     w.edits = [];
     w.refresh();
