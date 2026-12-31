@@ -492,8 +492,10 @@
   border-radius: 9px;
   padding: 4px 14px 9px;
 }
-.geoMap svg {
+#modal.sitePanel .geoMap svg {
   width: 100%;
+  height: auto;
+  aspect-ratio: 450 / 140;
   display: block;
   max-height: 150px;
 }

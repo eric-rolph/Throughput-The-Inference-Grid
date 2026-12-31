@@ -174,6 +174,7 @@ def run(browser, width, height):
             setting('singapore','large')
             tab(12)
             setting('gslb','nearest')
+            assert modal.locator('.geoMap svg').bounding_box()['height']>=75
             snap('global')
             test('worldwide')
             page.reload()

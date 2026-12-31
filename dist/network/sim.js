@@ -926,7 +926,7 @@ const Network = (() => {
       if (this.ingress.facility || s.site?.io.length) site().tick(this);
       if (this.ingress.perimeter) edge().tick(this);
       if (s.career.active) market().arrivals(this);
-      else
+      else if (!this.drainingRegions)
         for (const k of [0, 1]) {
           s.arrivals[k] += this.edgeDrill && k === 0 ? 10 : this.m[1 + k];
           while (s.arrivals[k] >= hz) {

@@ -519,6 +519,7 @@ const Site = (() => {
     if (lab.advancedExercise) {
       // Count the actual outage cohort, including packets still in flight.
       lab.advancedExercise = false;
+      lab.drainingRegions = lab.globalExercise;
       end(lab);
       for (let t = 0; t < hz; t++) lab.step();
       for (const k of [0, 1]) {
