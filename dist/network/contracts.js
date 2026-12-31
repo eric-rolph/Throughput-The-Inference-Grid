@@ -4,6 +4,7 @@
 const Contracts = (() => {
   const common = typeof module !== 'undefined' && module.exports;
   const offers = () => (common ? require('./offers.js') : Offers);
+  const site = () => (common ? require('./site.js') : Site);
   const edge = () => (common ? require('./edge.js') : Edge);
   const ops = () => (common ? require('./ops.js') : Ops);
   const hz = 20,
@@ -145,6 +146,7 @@ const Contracts = (() => {
   function clearTraffic(w) {
     const s = w.s;
     edge().reset(w);
+    site().clear(w);
     s.log = [];
     s.history = [];
     s.traces = [null, null];
@@ -175,6 +177,8 @@ const Contracts = (() => {
       new Set(selection).size !== selection.length
     )
       return w.fail('Choose at least one customer.');
+    const event = site().plan(w).event;
+    if (event !== 'none' && site().eligible(w, event)) return w.fail(site().eligible(w, event));
     if (s.ready && !s.freeBuild) w.stay();
     const b = board(w);
     c.engaged = true;
@@ -194,6 +198,7 @@ const Contracts = (() => {
         backlog: 0,
       }));
     c.active = {
+      service: w.ingress.facility ? { event, expense: 0, energy: 0, it: 0 } : null,
       board: b,
       clients,
       cue: 0,
@@ -534,7 +539,8 @@ const Contracts = (() => {
       results.some((r) => r.kind !== 'batch')
         ? Math.floor(basePay * 0.15)
         : 0;
-    const paid = basePay + bonus + publicBonus;
+    const service = site().bill(w, perfect, basePay);
+    const paid = basePay + bonus + publicBonus + (service ? service.bonus - service.expense : 0);
     const spent = a.cash + (s.research.income - a.income) - s.cash;
     const chips = wins + (perfect && wins === 3 ? 1 : 0);
     const projected = c.won + wins;
@@ -549,6 +555,7 @@ const Contracts = (() => {
       paid,
       bonus,
       publicBonus,
+      service,
       perimeter,
       spent,
       chips,

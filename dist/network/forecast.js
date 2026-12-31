@@ -36,6 +36,10 @@ const Forecast = (() => {
 
   function measure(w, sample, compute) {
     const draw = w.watts;
+    if (w.ingress.facility && !sample.route) {
+      const problem = w.s.log.findLast((e) => e.t === w.s.time && e.reason);
+      if (problem) sample.route = problem.reason;
+    }
     if (w.ingress.perimeter && !sample.route) {
       const edge = cjs ? require('./edge.js') : Edge;
       sample.route = edge.issue(
@@ -151,6 +155,7 @@ const Forecast = (() => {
       paid,
       spent,
       goal: career.last.goal,
+      service: career.last.service,
       publicBonus: career.last.publicBonus,
       perimeter: career.last.perimeter,
     };

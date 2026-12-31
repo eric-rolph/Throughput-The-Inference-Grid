@@ -1,0 +1,388 @@
+#floorbar #site {
+  color: #ffe5b6;
+  border-color: #a27c45;
+  background: #463823;
+}
+#floorbar #site.incident {
+  color: white;
+  background: #b93a21;
+}
+#modal.sitePanel {
+  width: min(890px, 96vw);
+  max-width: none;
+  padding: 20px 24px;
+  scrollbar-width: thin;
+  --green: #086457;
+  --dim: #456071;
+}
+.sitePanel h2 {
+  margin: 0;
+  font-size: clamp(26px, 4vw, 38px);
+}
+.sitePanel nav {
+  display: flex;
+  gap: 0;
+  margin: 12px 0 18px;
+  border-bottom: 1px solid #bccbd1;
+}
+.sitePanel nav button {
+  flex: 1;
+  gap: 5px;
+  padding: 10px 0;
+  color: var(--dim);
+  border-bottom: 3px solid transparent;
+  font-size: 14px;
+}
+.sitePanel nav svg {
+  width: 14px;
+  height: 14px;
+}
+.sitePanel nav [aria-pressed='true'] {
+  border-color: var(--green);
+  color: var(--green);
+}
+.siteGrid {
+  display: grid;
+  grid-template-columns: 35% minmax(0, 1fr);
+  gap: 22px;
+}
+.siteGrid aside,
+.siteControls {
+  min-width: 0;
+}
+.sitePanel .telemetry {
+  background: #122c3f;
+  border-radius: 9px;
+  color: #d3e4f0;
+  padding: 15px;
+  font-size: 13px;
+}
+.telemetry .scope {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin: 6px 0;
+}
+.telemetry .row b {
+  color: #77f4cd;
+  font-size: 17px;
+}
+.telemetry .row small:last-child {
+  color: #ffbe92;
+}
+.meterRows {
+  margin: 12px 0;
+}
+.meterRows > div {
+  border-top: 1px solid #39586b;
+  padding: 8px 0;
+  display: flex;
+  justify-content: space-between;
+}
+.meterRows b {
+  color: white;
+}
+.sitePanel .assetStrip {
+  display: flex;
+  gap: 7px;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-bottom: 6px;
+}
+.assetStrip span {
+  display: grid;
+  flex: 1;
+  justify-items: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  min-width: 47px;
+}
+.assetStrip img {
+  width: 40px;
+  height: 43px;
+  object-fit: contain;
+}
+.assetStrip small {
+  color: #75ecdf;
+  font-size: 11px;
+}
+.assetStrip .down {
+  color: #ffa675;
+}
+.assetStrip .down img {
+  filter: grayscale(1);
+}
+.siteLevel {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-top: 15px;
+  font-size: 14px;
+}
+.siteLevel div {
+  display: flex;
+  gap: 3px;
+  flex: auto;
+}
+.siteLevel i {
+  flex: 1;
+  height: 7px;
+  border-radius: 1px;
+  background: #cad5db;
+}
+.siteLevel .lit {
+  background: #07816e;
+}
+.sitePanel p {
+  font-size: 13px;
+  line-height: 1.42;
+  color: var(--dim);
+  margin: 7px 0 11px;
+}
+.sitePanel h3 {
+  font-size: 17px;
+  margin: 17px 0 10px;
+}
+.sitePanel .siteControls > h3:first-child {
+  margin-top: 0;
+}
+.sitePanel .siteField {
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  justify-content: space-between;
+  margin: 6px 0;
+}
+.siteField [role='group'],
+.siteField select {
+  display: flex;
+  flex: 0 1 65%;
+  border-radius: 6px;
+  color: var(--ink);
+  background: #dee8eb;
+  padding: 3px;
+  gap: 3px;
+  min-width: 0;
+}
+.siteField select {
+  font-size: 14px;
+  line-height: 1.2;
+  font-family: inherit;
+  font-weight: 600;
+  border: 1px solid #c5d1d7;
+  padding: 8px;
+  min-height: 36px;
+}
+.siteField button {
+  font-size: 13px;
+  border-radius: 4px;
+  flex: 1;
+  min-height: 32px;
+}
+.siteField button[aria-pressed='true'] {
+  background: #15394e;
+  color: white;
+}
+.sitePanel button.siteGo {
+  color: white;
+  background: #09675b;
+  min-height: 34px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  gap: 4px;
+  font-size: 13px;
+}
+.siteExercise {
+  margin: 14px 0 8px;
+  border-top: 1px solid var(--rule);
+  padding-top: 12px;
+}
+.siteExercise strong {
+  font-size: 15px;
+}
+.siteExercise svg {
+  color: var(--green);
+  margin-right: 5px;
+}
+.siteResult,
+.siteAlert {
+  font-size: 14px;
+  padding: 12px;
+  background: #ffe4cc;
+  color: #883611;
+  border-radius: 6px;
+}
+.siteResult.ok {
+  background: #c3f3e5;
+  color: #044f45;
+}
+.siteResult p {
+  margin: 5px 0 0;
+  color: inherit;
+}
+.siteAlert {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 12px;
+}
+.siteAlert strong {
+  flex: 1;
+}
+.sitePanel footer {
+  border-top: 1px solid var(--rule);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 15px;
+  padding-top: 12px;
+  font-size: 13px;
+}
+.sitePanel footer :first-child {
+  margin-right: auto;
+  color: var(--dim);
+  text-align: left;
+}
+.sitePanel footer button {
+  min-height: 34px;
+}
+@media (max-width: 1400px) {
+  #floorbar:has(#site:not([hidden])) #bays {
+    display: none;
+  }
+}
+@media (max-width: 1230px) {
+  #floorbar:has(#site:not([hidden])) #hall {
+    display: none;
+  }
+}
+@media (max-width: 1020px) {
+  #floorbar:has(#site:not([hidden])) {
+    gap: 5px;
+  }
+  #floorbar:has(#site:not([hidden])) button {
+    padding-inline: 6px;
+  }
+  #floorbar #site i {
+    display: none;
+  }
+}
+@media (max-width: 700px), (max-height: 560px) {
+  #modal.sitePanel {
+    padding: 14px;
+  }
+  .sitePanel nav {
+    margin: 6px 0 11px;
+  }
+  .sitePanel nav button {
+    font-size: 12px;
+    flex: auto;
+    gap: 2px;
+  }
+  .siteGrid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .siteGrid .telemetry {
+    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: 39% 1fr;
+    gap: 3px 14px;
+    font-size: 12px;
+  }
+  .telemetry .scope {
+    margin: 0;
+  }
+  .telemetry .row b {
+    font-size: 12px;
+  }
+  .telemetry .row small {
+    font-size: 9px;
+  }
+  .meterRows {
+    margin: 0;
+    grid-column: 2;
+    grid-row: 1/4;
+    align-self: center;
+  }
+  .meterRows > div {
+    padding: 5px 0;
+  }
+  .meterRows > div:first-child {
+    border-top: none;
+  }
+  .sitePanel .assetStrip {
+    display: none;
+  }
+  .sitePanel p {
+    font-size: 12px;
+    margin: 5px 0 9px;
+  }
+  .siteLevel {
+    margin-top: 10px;
+    font-size: 13px;
+  }
+  .sitePanel .siteField {
+    font-size: 13px;
+  }
+  .sitePanel .siteField button {
+    font-size: 12px;
+  }
+  .sitePanel .siteGo {
+    padding-inline: 9px;
+  }
+  .sitePanel footer {
+    gap: 9px;
+  }
+}
+@media (max-width: 490px) {
+  #floorbar:has(#site:not([hidden])) {
+    gap: 3px;
+    padding-inline: 5px;
+  }
+  #floorbar:has(#site:not([hidden])) button {
+    padding-inline: 4px;
+    gap: 3px;
+  }
+  #floorbar:has(#site:not([hidden])) #more b {
+    display: none;
+  }
+}
+@media (max-width: 410px) {
+  #floorbar:has(#site:not([hidden])) #tech {
+    font-size: 0;
+    gap: 0;
+  }
+  #floorbar:has(#site:not([hidden])) #tech .chips svg {
+    display: inline-flex;
+  }
+  #modal.sitePanel {
+    padding: 12px 10px;
+  }
+  .sitePanel nav svg {
+    display: none;
+  }
+  .sitePanel nav button {
+    font-size: 11px;
+  }
+  .sitePanel .siteField button,
+  .sitePanel footer button {
+    font-size: 11px;
+  }
+  .sitePanel .siteField [role='group'] {
+    flex-basis: 68%;
+  }
+  .sitePanel .row strong,
+  .sitePanel .meterRows {
+    font-size: 11px;
+  }
+  .sitePanel .siteExercise strong {
+    font-size: 14px;
+  }
+  .siteExercise .row {
+    flex-wrap: wrap;
+  }
+}

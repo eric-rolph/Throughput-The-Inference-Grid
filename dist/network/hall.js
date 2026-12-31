@@ -440,6 +440,12 @@ const Hall = (() => {
                 ? 'CDN'
                 : 'Firewall'
             : '') ||
+          (n.vlan && n.vlan !== 'trunk' && state === 'Online' ? 'VLAN ' + n.vlan : '') ||
+          (n.role && n.role !== 'plain' && state === 'Online'
+            ? n.role === 'leaf'
+              ? 'Leaf'
+              : 'Spine'
+            : '') ||
           (Traffic.privateSwitch(n) && state === 'Online' ? 'Private' : '') ||
           (Traffic.tiered(w) && n.type === 'cpu' && state === 'Online' && Traffic.role(n, 'api') !== 'exclude'
             ? 'API'

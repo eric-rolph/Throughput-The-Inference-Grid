@@ -79,6 +79,10 @@ const Pipeline = (() => {
       const current = paths.get(uid);
       for (const [link, n] of w.neighbors.get(uid)) {
         if (n.type === 'edge' || !online(w, n) || w.disabled(link)) continue;
+        if (w.ingress.facility) {
+          const site = typeof module === 'undefined' ? Site : require('./site.js');
+          if (!site.passes(w.by(uid), n, 'ai')) continue;
+        }
         const transit = n.type === 'switch' || n.type === 'relay';
         const cost =
           current.cost +

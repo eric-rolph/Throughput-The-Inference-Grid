@@ -5,6 +5,7 @@ const Network = (() => {
   const hz = 20,
     cols = 7;
   const cjs = typeof module !== 'undefined' && module.exports;
+  const site = () => (cjs ? require('./site.js') : Site);
   const surge = () => (cjs ? require('./surge.js') : Surge);
   const edge = () => (cjs ? require('./edge.js') : Edge);
   const traffic = () => (cjs ? require('./traffic.js') : Traffic);
@@ -336,7 +337,8 @@ const Network = (() => {
         14 +
         (this.s.surge?.mods.includes('grid') ? 12 : 0) +
         this.nodes.filter((n) => n.type === 'power' && !n.off).reduce((a, n) => a + n.level * 16, 0);
-      return Math.min(power, this.s.career.active?.limit ?? Infinity);
+      const limit = Math.min(power, this.s.career.active?.limit ?? Infinity);
+      return this.s.site?.fault ? site().power(this, limit) : limit;
     }
     get factor() {
       return Math.min(1, this.capacity / Math.max(1, this.watts));
@@ -364,7 +366,8 @@ const Network = (() => {
       if (this.disabled(n)) return 0;
       const multiplier = mode(n) === 'boost' ? 1.65 : mode(n) === 'eco' ? 0.62 : 1;
       const inspection = n.type === 'edge' && n.perimeter && edge().inspecting(n.perimeter) ? 1 : 0;
-      return inspection + Math.ceil(kit[n.type].watts * (1 + 0.46 * (n.level - 1)) * multiplier);
+      const aux = n.type === 'edge' && n.facility ? site().overhead(this) : 0;
+      return inspection + aux + Math.ceil(kit[n.type].watts * (1 + 0.46 * (n.level - 1)) * multiplier);
     }
     cooled(n) {
       return this.nodes.some(
@@ -375,7 +378,13 @@ const Network = (() => {
       );
     }
     disabled(n) {
-      return !n || n.off || !!n.sleep || this.s.trial === n.uid;
+      return (
+        !n ||
+        n.off ||
+        !!n.sleep ||
+        this.s.trial === n.uid ||
+        !!(this.s.site?.fault && site().disabled(this, n))
+      );
     }
     rate(n) {
       if (this.disabled(n)) return 0;
@@ -604,6 +613,8 @@ const Network = (() => {
       const n = this.by(uid);
       if (!n || n.type === 'edge') return this.fail('The gateway stays in service.');
       const lost = n.type === 'fiber' ? [n] : [n, ...this.adjacent(n)];
+      if (this.s.career.active?.service?.event === 'maintenance' && uid === this.ingress.facility?.target)
+        return this.fail('Keep the maintenance target until the shift ends.');
       if (lost.some((v) => v.uid === this.s.trial))
         return this.fail('End the drill before removing failed equipment.');
       this.saveEdit();
@@ -699,6 +710,8 @@ const Network = (() => {
       } else this.s.drops++;
       this.s.traces[p.k] = {
         edge: p.edge,
+        ioMs: p.ioMs,
+        reason: p.reason,
         ok,
         latency,
         good,
@@ -711,6 +724,7 @@ const Network = (() => {
         k: p.k,
         good,
         edge: p.edge,
+        reason: p.reason,
         latency: ok ? latency : 0,
         cached: good && p.cached,
       });
@@ -731,6 +745,7 @@ const Network = (() => {
         p.client = client.kind;
         p.cue = s.career.active.cue;
       }
+      if (this.ingress.facility && !site().admit(this, p)) return this.finish(p, false);
       if (this.ingress.perimeter) {
         const decision = edge().admit(this, p, repeat);
         if (decision) {
@@ -741,7 +756,10 @@ const Network = (() => {
       }
       const route = (p.path = this.route(k, repeat, client?.kind === 'batch'));
       p.cached = !k && route && this.by(route.at(-1))?.type === 'cache';
-      if (!route) return this.finish(p, false);
+      if (!route) {
+        if (this.ingress.facility) p.reason = 'Check VLANs, switch roles and LTM';
+        return this.finish(p, false);
+      }
       for (const u of route.slice(1)) this.reserved.set(u, (this.reserved.get(u) || 0) + 1);
       this.enqueue(p);
     }
@@ -883,6 +901,7 @@ const Network = (() => {
             const k = p.path[i];
             this.reserved.set(k, (this.reserved.get(k) || 0) + 1);
           }
+      if (this.ingress.facility || s.site?.io.length) site().tick(this);
       if (this.ingress.perimeter) edge().tick(this);
       if (s.career.active) market().arrivals(this);
       else
@@ -907,8 +926,9 @@ const Network = (() => {
           n.tokens = Math.max(0, n.tokens - 1);
           p.waits ??= [];
           p.waits.push((s.time - (p.entered ?? s.time) + 1) * 50);
-          if (++p.i === p.path.length) this.finish(p, true);
-          else next.push(p);
+          if (++p.i === p.path.length) {
+            if (!this.ingress.facility || !site().store(this, p)) this.finish(p, true);
+          } else next.push(p);
         }
       }
       for (const p of next) this.enqueue(p);
@@ -925,7 +945,8 @@ const Network = (() => {
               (n.off ? 0 : n.load) *
               (s.career.active ? 54 : s.stage < 3 ? 42 : 59) *
               (mode(n) === 'boost' ? 1.33 : mode(n) === 'eco' ? 0.78 : 1);
-            const target = Math.max(27, ambient + heat - (n.cooled ? 38 : 0));
+            const liquid = this.ingress.facility?.coolant === 'liquid' ? 24 : 0;
+            const target = Math.max(27, ambient + heat - (n.cooled ? 38 : 0) - liquid);
             n.temp = clamp(n.temp + (target - n.temp) * 0.42, 25, 104);
           }
         }
@@ -937,6 +958,7 @@ const Network = (() => {
       if (s.surge) surge().after(this);
     }
     diagnosis(n) {
+      if (this.s.site?.fault && site().disabled(this, n)) return ['Offline', site().issue(this)];
       if (this.s.trial === n.uid) return ['Outage', 'This device is offline for the drill. Route around it.'];
       if (n.sleep) return ['Standby', 'Automation has paused this chiller to conserve power.'];
       if (n.off) return ['Off', 'Enable this device to restore service.'];

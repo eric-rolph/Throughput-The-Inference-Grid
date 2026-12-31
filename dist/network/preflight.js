@@ -20,6 +20,10 @@ function preflight(lab) {
     if ((problems.get(key)?.rank ?? -1) < rank) problems.set(key, { key, label, action, rank });
   };
   const record = () => {
+    if (w.ingress.facility) {
+      const issue = (node ? require('./site.js') : Site).issue(w);
+      if (issue) flag('site', 'Operations', issue, 270);
+    }
     if (w.ingress.perimeter) {
       const edge = node ? require('./edge.js') : Edge;
       const issue = edge.issue(w, ['web', 'ai']);

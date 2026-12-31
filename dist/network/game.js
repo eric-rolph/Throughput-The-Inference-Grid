@@ -102,6 +102,7 @@
     write(slot, w.s);
     write('slot', slot);
   };
+  const siteUI = SiteUI(icon, g.src);
   const trafficUI = TrafficUI(icon, g.src);
   const rush = SurgeUI(icon, action, fmt);
   const bestTimes = read('personalBests', [null, null, null]);
@@ -160,6 +161,11 @@
       else hall.layout();
     }
     for (const e of w.events) {
+      if (e.kind === 'sitePause') {
+        openSite();
+        save();
+        continue;
+      }
       if (e.kind === 'wave') {
         const r = w.s.surge;
         write(rush.key(r), Math.max(r.score, read(rush.key(r), 0)));
@@ -502,6 +508,11 @@
               (n.type === 'power' ? (n.off ? 0 : n.level * 16) : w.draw(n)) + ' kW',
             )
           : '') +
+        (Site.managed(w) && n.role ? row('Switch role', n.role) : '') +
+        (Site.managed(w) && n.vlan ? row('VLAN', n.vlan) : '') +
+        (Site.managed(w) && Site.nodes(w).includes(n) && Site.tier(w) >= 5
+          ? row('Zone', Site.assigned(n))
+          : '') +
         (compute(n) ? row('Temperature', Math.round(n.temp) + '°C' + (n.cooled ? ' · cooled' : '')) : ''),
     );
   }
@@ -510,6 +521,8 @@
     const s = w.stats();
     if (w.factor < 1)
       problems.push({ msg: 'Power shortfall', action: 'Use Eco on a rack or install a UPS.' });
+    const siteIssue = Site.issue(w);
+    if (siteIssue) problems.push({ msg: 'Operations', action: siteIssue, site: true, rank: 320 });
     if (!hunting() && Edge.active(w)) {
       const issue = Edge.issue(w, w.s.career.active?.clients.map((c) => c.kind) ?? ['web', 'ai']);
       if (issue) problems.push({ msg: 'Edge traffic', action: issue, ltm: 'edge', rank: 275 });
@@ -644,6 +657,7 @@
         (tr?.edge
           ? '<button data-pool="edge">' + (tr.edge === 'CDN' ? 'CDN hit · 50 ms' : tr.edge) + '</button>'
           : route || '<span>' + (tr ? 'No live route' : 'Waiting for a request') + '</span>') +
+        (tr?.ioMs ? '<button data-sitetab="1">I/O<small>' + tr.ioMs + 'ms</small></button>' : '') +
         (tr?.path.length ? '<b>' + (tr.ok ? tr.latency + 'ms' : 'Dropped') + '</b>' : '') +
         action('probe', icon('close'), 'xtrace'),
     );
@@ -701,6 +715,9 @@
           : 'Overtime · ' + (s.stage - 7),
     );
     const engaged = !!s.career.engaged;
+    $('site').hidden = !Site.tier(w);
+    $('tech').setAttribute('aria-label', 'Research · ' + s.research.chips + ' chips');
+    $('site').classList.toggle('incident', !!w.s.site?.fault);
     $('ltm').hidden = hunting();
     $('ltm').classList.toggle('active', Traffic.custom(w) || Edge.active(w));
     $('contracts').hidden = hunting() || !s.wins.length;
@@ -1102,11 +1119,13 @@
           .map(
             (b) =>
               '<button class="jump" ' +
-              (b.ltm
-                ? 'data-pool="' + b.ltm + '"'
-                : b.uid
-                  ? 'data-focus="' + b.uid + '"'
-                  : 'data-action="power"') +
+              (b.site
+                ? 'data-action="site"'
+                : b.ltm
+                  ? 'data-pool="' + b.ltm + '"'
+                  : b.uid
+                    ? 'data-focus="' + b.uid + '"'
+                    : 'data-action="power"') +
               '><span><b>' +
               b.msg +
               '</b><small>' +
@@ -1143,6 +1162,7 @@
         (prefs.reduced ? 'checked' : '') +
         '></label>' +
         action('guide', 'How to play') +
+        (Site.tier(w) ? action('site', icon('hall') + ' Operations center') : '') +
         (hunting() ? '' : action('perimeter', icon('shield') + ' Firewall & CDN')) +
         (hunting() ? '' : action('ltm', icon('routes') + ' Local traffic manager')) +
         action('surge', icon('surge') + (s.surge ? ' Surge menu' : ' Play Surge · Six waves')) +
@@ -1172,6 +1192,7 @@
         '<h3>Live contracts · C</h3><p>After First light, stack clients for a bonus. Each pays separately and awards a research chip. Rehearse your hall, then use Build first to make changes. Amber renders share AI racks with violet inference. Keep client traffic moving while the factory runs.</p><p>Set Automation rules before a shift. Rewind restores the whole hall, including credits, to the start of a cue. A reload keeps your shift but clears rewind points. Return to Work orders between shifts.</p>' +
         '<h3>Research · R</h3><p>Every work order pays two chips. Pick a project and build it. The first time you reach each branch milestone you earn a bonus chip. Keep building between orders to run your production lines. Ship releases for credits, or stockpile two to deploy AI on caches.</p>' +
         '<h3>Keep requests moving</h3><p>Each link and device has a capacity in requests per second. A queue adds latency. Work orders allow one second per request. Contracts set their own deadlines. Failed requests leave the five-second window as you recover.</p>' +
+        '<h3>Operations · O</h3><p>After First light, open Ops. Each completed order, client win or first exercise pass adds a level. Pick a maintenance target and build a backup path. Test your design on a copy. Unlock shared storage, networking, facilities and disaster recovery. Site settings add operating costs to shifts. Select a six-second incident before signing to earn an extra 30% if all clients win.</p>' +
         '<h3>Firewall and CDN · E</h3><p>Choose Edge in LTM. Inspect unwanted public traffic before it takes up rack and fiber capacity. Deny closes a service for everyone. CDN hits serve repeat web requests in 50 ms, bypassing local queues and recorders. Public traffic is optional after First light. Try the Public launch trial before signing a contract.</p>' +
         '<h3>Local traffic manager · L</h3><p>Set different policies for web, inference and renders. Pick standby workers or dedicate GPUs to a single service. Route inference through a web API before the worker. In Fabric, use private switches for the back end. Trials award research chips after First light.</p>' +
         '<h3>Trace a request</h3><p>Choose Trace and switch between Web and AI at the bottom of the floor. The path shows the most recent request and how long it spent at each hop. Select a hop to inspect it.</p><h3>Build for failure</h3><p>Patch racks to two switches for redundancy. The gateway selects a path and a replica automatically. Inspect it to change the load balancer. Drain a rack to move new traffic away before maintenance.</p>' +
@@ -1247,6 +1268,10 @@
               icon('next'),
             'openBoard',
           ) +
+          action(
+            'site',
+            icon('hall') + ' Ops · Level ' + Site.tier(w) + ' · ' + Site.chapters[Site.tier(w) - 1],
+          ) +
           researchUI.prize(w) +
           '<h3>Next · ' +
           n[0] +
@@ -1314,6 +1339,42 @@
     pick('inspect');
     redraw();
   }
+  let siteTab = 0;
+  function openSite(tab = 0, result = null) {
+    if (!Site.tier(w)) return;
+    const offset = page === 'site' && tab === siteTab ? pop.scrollTop : 0;
+    siteTab = tab;
+    page = 'site';
+    $('hover').hidden = true;
+    pointer = null;
+    pop.className = 'sitePanel';
+    pop.innerHTML = siteUI.render(w, tab, result);
+    if (!pop.open) pop.showModal();
+    pop.scrollTop = offset;
+    if (result) pop.querySelector('.siteResult')?.scrollIntoView({ block: 'nearest' });
+  }
+  function siteAction(d) {
+    if (!Site.tier(w)) return;
+    if (d.sitetab !== undefined) return openSite(Number(d.sitetab));
+    let result = null;
+    if (d.exercise) {
+      result = { id: d.exercise, ...Site.exercise(w, d.exercise) };
+      sound.play(result.earned ? 'win' : result.pass ? 'select' : 'warning');
+    } else if (d.react === 'snapshot') {
+      if (!Site.snapshot(w)) return;
+    } else if (d.react === 'release') {
+      if (!Site.release(w)) return;
+    } else if (d.react) {
+      if (!Site.respond(w, d.react)) return;
+    } else if (!Site.configure(w, d.sitekey, d.value, Number(d.asset || 1))) return;
+    detailKey = '';
+    redraw();
+    openSite(siteTab, result);
+  }
+  pop.addEventListener('change', (e) => {
+    const key = e.target.dataset.siteselect;
+    if (key) siteAction({ sitekey: key, value: e.target.value });
+  });
   let poolTab = 'web';
   function openTraffic(tab = poolTab, report = null) {
     if (hunting()) return;
@@ -1358,6 +1419,7 @@
   function act(k) {
     const n = w.by(g.selected);
     $('hover').hidden = true;
+    if (k === 'site') return openSite();
     if (k === 'perimeter') return openTraffic('edge');
     if (k === 'ltm') return openTraffic();
     if (k === 'deviceLtm' && n)
@@ -1491,6 +1553,7 @@
       d.rewind !== undefined
     )
       return marketAction(d);
+    if (d.sitetab !== undefined || d.exercise || d.react || d.sitekey) return siteAction(d);
     if (d.pool || d.perimeter || d.trial || d.setting || d.netreset !== undefined) return trafficAction(d);
     if (d.speed !== undefined) return speedTo(+d.speed);
     if (d.perk) return takePerk(d.perk);
@@ -1677,6 +1740,7 @@
       return;
     }
     const action = {
+      o: 'site',
       l: 'ltm',
       e: 'perimeter',
       s: 'surge',
@@ -1707,7 +1771,10 @@
       while (acc >= 1) {
         w.step();
         acc--;
-        if (['settled', 'wave'].includes(w.events.at(-1)?.kind)) {
+        if (
+          ['settled', 'wave'].includes(w.events.at(-1)?.kind) ||
+          w.events.some((e) => e.kind === 'sitePause')
+        ) {
           acc = 0;
           break;
         }

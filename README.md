@@ -21,6 +21,8 @@ Some of the equipment you place: switch, web rack, AI rack, cache, cooling and b
 
 **[Firewall and CDN](docs/DATA_CENTER.md#firewall-and-cdn)** opens with `E`. Filter public traffic, serve repeat requests upstream and rehearse a shift for a 15% bonus.
 
+**[Operations center](docs/DATA_CENTER.md#operations-center)** opens with `O` after First light. Unlock five levels of site management, rehearse seven outages and schedule maintenance during live contracts. Compare storage latency, carrier failover, power efficiency and recovery time against the operating bill.
+
 ## Five games
 
 | Game | What you do | Guide |
@@ -93,7 +95,7 @@ python Tests/network_ui.py
 
 | What it checks | File in `Tests/` |
 | --- | --- |
-| Data Center | `network_ui.py`, `contracts_ui.py`, `research_ui.py`, `incident_ui.py`, `surge_ui.py`, `traffic_ui.py` |
+| Data Center | `network_ui.py`, `contracts_ui.py`, `research_ui.py`, `incident_ui.py`, `surge_ui.py`, `traffic_ui.py`, `site_ui.py` |
 | Encore | `encore_ui.py` |
 | Orbital Factory | `factory_ui.py`, `challenge_ui.py`, `expansion_ui.py` |
 | Orbital Shifts | `playthrough.py` |

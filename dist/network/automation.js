@@ -16,10 +16,11 @@ const Automation = (() => {
     if (!w.has('autopatch')) return { links, error: lockedPatch };
     const gateway = w.ingress;
     // Never let auto-patch expose a private worker by adding a shared uplink.
-    const protectedRack = (n) =>
-      w.adjacent(n).some((l) => w.by(l.a === n.uid ? l.b : l.a)?.ltm?.zone === 'private');
+    const reserved = (n) =>
+      n?.ltm?.zone === 'private' || (n?.vlan && n.vlan !== 'trunk') || (n?.role && n.role !== 'plain');
+    const protectedRack = (n) => w.adjacent(n).some((l) => reserved(w.by(l.a === n.uid ? l.b : l.a)));
     const active = w.nodes.filter((n) => !w.disabled(n));
-    const switches = active.filter((n) => fabric(n) && n.ltm?.zone !== 'private');
+    const switches = active.filter((n) => fabric(n) && !reserved(n));
     const racks = active.filter((n) => endpoint(n) && !protectedRack(n));
     const neighbors = new Map(w.nodes.map((n) => [n, new Set()]));
     const free = new Map(w.nodes.map((n) => [n, w.ports(n) - w.adjacent(n).length]));
@@ -30,14 +31,7 @@ const Automation = (() => {
     for (const l of w.links) {
       const u = w.by(l.a),
         v = w.by(l.b);
-      if (
-        !w.disabled(l) &&
-        !w.disabled(u) &&
-        !w.disabled(v) &&
-        u.ltm?.zone !== 'private' &&
-        v.ltm?.zone !== 'private'
-      )
-        connect(u, v);
+      if (!w.disabled(l) && !w.disabled(u) && !w.disabled(v) && !reserved(u) && !reserved(v)) connect(u, v);
     }
     function reachable(skip, start = gateway) {
       const seen = new Set([start]);
@@ -154,6 +148,10 @@ const Automation = (() => {
       dy: n.y - root.y,
       level: n.level,
       mode: n.mode,
+      ...(n.role ? { role: n.role } : {}),
+      ...(n.vlan ? { vlan: n.vlan } : {}),
+      ...(n.bus ? { bus: n.bus } : {}),
+      ...(n.zone ? { zone: n.zone } : {}),
       ...(n.ltm ? { ltm: { ...n.ltm } } : {}),
     });
     const cells = [cell(root)];
@@ -227,6 +225,8 @@ const Automation = (() => {
       const part = w.s.research.print.cells[i];
       if (!build.install(cell.type, cell.x, cell.y)) return failed();
       const n = build.at(cell.x, cell.y);
+      if (w.ingress.facility)
+        for (const key of ['role', 'vlan', 'bus', 'zone']) if (part[key]) n[key] = part[key];
       if (part.ltm) n.ltm = { ...part.ltm };
       if (!raise(n.uid, part.level)) return failed();
       if (part.mode && part.mode !== 'normal' && !build.set(n.uid, 'mode', part.mode)) return failed();

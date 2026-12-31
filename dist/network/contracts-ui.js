@@ -207,6 +207,12 @@ function ContractsUI(icon, action, src) {
       '</div>'
     );
   }
+  function siteSummary(result) {
+    const a = result.service;
+    return a
+      ? `<p>Site costs −${money(a.expense)} · Incident bonus +${money(a.bonus)} · PUE ${a.pue.toFixed(2)} · Peak I/O queue ${a.peak} · Transit drops ${a.drops} · Lost writes ${a.lost}${a.recovered ? ' · Restored in ' + a.recovered * 50 + ' ms' : ''}</p>`
+      : '';
+  }
   function edgeSummary(result) {
     const e = result.perimeter;
     return e
@@ -231,6 +237,7 @@ function ContractsUI(icon, action, src) {
       title('Rehearsal · ' + money(f.paid), 'Auto spend ' + money(f.spent)) +
       scores(f) +
       edgeSummary(f) +
+      siteSummary(f) +
       '<p>' +
       (issue < 0 ? 'No bottleneck detected' : 'Cue ' + (issue + 1) + ' · ' + f.cues[issue].issue) +
       ' · Your hall is unchanged.</p></div>'
@@ -240,13 +247,20 @@ function ContractsUI(icon, action, src) {
     const c = w.s.career,
       a = c.active,
       b = M.board(w),
-      err = a ? '' : M.eligible(w),
+      err = a
+        ? ''
+        : M.eligible(w) || (Site.plan(w).event !== 'none' ? Site.eligible(w, Site.plan(w).event) : ''),
       n = c.selection.length;
     const selected = b.offers.filter((o) => c.selection.includes(o.kind)),
       base = selected.reduce((s, o) => s + o.pay, 0);
     const exposed = Edge.settings(w).feed === 'public';
     const eligible = exposed && selected.some((o) => o.kind !== 'batch');
-    const max = base + Math.floor(base * (n - 1) * 0.1) + (eligible ? Math.floor(base * 0.15) : 0);
+    const site = Site.plan(w);
+    const max =
+      (site.event !== 'none' ? Math.floor(base * 0.3) : 0) +
+      base +
+      Math.floor(base * (n - 1) * 0.1) +
+      (eligible ? Math.floor(base * 0.15) : 0);
     const tier =
       '<div class="tier">' +
       button('lower', '−', '', !!a || !c.level) +
@@ -268,6 +282,9 @@ function ContractsUI(icon, action, src) {
       '</div>' +
       goalPanel(a ? M.progress(w) : f?.goal || M.requirement(c), !!a, c.level === 12) +
       timeline(w, b, f) +
+      (Site.managed(w)
+        ? `<p><button data-action="site">Operations ${icon('next')}</button> ${site.event === 'none' ? 'Standard shift' : Site.cases[site.event][1] + ' · Cue ' + site.cue + ' · +30% if all win'} · Est. cost ${money(Math.ceil(Site.metrics(w).cost))}</p>`
+        : '') +
       (exposed
         ? '<p>Public · 6 unwanted requests/s · ' +
           (eligible
@@ -291,6 +308,7 @@ function ContractsUI(icon, action, src) {
           '</footer>'
         : '<footer><div><strong>' +
           money(max) +
+          (Site.managed(w) ? ' gross' : '') +
           '</strong><small>' +
           (n > 1 ? 'Includes ' + (n - 1) * 10 + '% if all win' : 'Stack up to 3 for +20%') +
           '</small></div>' +
@@ -455,6 +473,7 @@ function ContractsUI(icon, action, src) {
       ' streak</span></div>' +
       scores(r) +
       edgeSummary(r) +
+      siteSummary(r) +
       goalPanel(r.goal, true, r.level === 12) +
       '<p>Stack bonus +' +
       money(r.bonus) +
@@ -538,20 +557,22 @@ function ContractsUI(icon, action, src) {
         ' wins · ' +
         (c.won < 12 ? 'Row ' + (c.won < 5 ? 'E at 5' : 'F at 12') : money(c.earnings) + ' earned') +
         '</p>';
-    const incident = a?.hit
-      ? a.outageName
-        ? a.outageName + ' offline'
-        : e.desc
-      : a?.cue >= e.end
-        ? 'Incident cleared'
-        : note(e);
+    const incident = w.s.site?.fault
+      ? Site.cases[w.s.site.fault.id][1] + ' · Open Ops'
+      : a?.hit
+        ? a.outageName
+          ? a.outageName + ' offline'
+          : e.desc
+        : a?.cue >= e.end
+          ? 'Incident cleared'
+          : note(e);
     show(
       'missionIntro',
       tag(a ? 'Cue ' + (a.cue + 1) + '/8 · ' + remaining + 's' : 'Next shift · Tier ' + (c.level + 1)) +
         '<h1>' +
         b.name +
         '</h1><small class="' +
-        (a?.hit ? 'flag' : '') +
+        (a?.hit || w.s.site?.fault ? 'flag' : '') +
         '">' +
         incident +
         '</small>',

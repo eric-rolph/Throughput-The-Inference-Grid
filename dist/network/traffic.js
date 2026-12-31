@@ -3,6 +3,7 @@
 // Virtual services live on GW-01. Policies are immutable per edit so the
 // normal hall undo stack and contract checkpoints can restore them.
 const Traffic = (() => {
+  const site = () => (typeof module === 'undefined' ? Site : require('./site.js'));
   const edge = () => (typeof module === 'undefined' ? Edge : require('./edge.js'));
   const services = ['web', 'ai', 'batch'];
   const fabric = (n) => n.type === 'switch' || n.type === 'relay';
@@ -64,6 +65,7 @@ const Traffic = (() => {
         if (n === source || n.type === 'edge' || w.disabled(n) || w.disabled(l) || n.mode === 'drain')
           continue;
         if (source === w.ingress && privateSwitch(n)) continue;
+        if (w.ingress.facility && !site().passes(w.by(u), n, service)) continue;
         if (!fabric(n) && (!member(n, service) || (service === 'web' && n.type === 'cache' && !repeat)))
           continue;
         const cost = from.cost + wait(l) + wait(n);
@@ -173,6 +175,7 @@ const Traffic = (() => {
     const s = trial.s;
     const launch = id === 'launch';
     edge().reset(trial);
+    site().clear(trial);
     if (launch) {
       trial.ingress.perimeter = { ...edge().settings(trial), feed: 'public' };
     } else if (trial.ingress.perimeter) trial.ingress.perimeter.feed = 'normal';
