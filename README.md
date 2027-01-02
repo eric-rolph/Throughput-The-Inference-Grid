@@ -4,6 +4,8 @@ Build a data center in your browser: patch the fiber, sign customers and keep ev
 
 **[Play Data Center](https://throughput-the-inference-grid.ericrolph.workers.dev/)**
 
+[![Throughput Data Center hall showing gateway, switch, web rack, and AI rack with live traffic and active work order](docs/gameplay.jpg)](https://throughput-the-inference-grid.ericrolph.workers.dev/)
+
 <p>
   <img src="dist/network/props/switch.png" alt="Switch: a stack of network units with colored cables" width="105" />
   <img src="dist/network/props/cpu.png" alt="Web rack: a white cabinet of blue servers" width="105" />
